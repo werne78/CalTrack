@@ -15,7 +15,7 @@ export default defineConfig({
         navigateFallback: 'index.html',
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/world\.openfoodfacts\.org\/.*/i,
+            urlPattern: /^https:\/\/(search|world)\.openfoodfacts\.org\/.*/i,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'off-api-cache',

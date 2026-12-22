@@ -1,7 +1,8 @@
 import { round1 } from '../domain/calculations';
 import type { CachedFood } from '../domain/types';
 
-export const OFF_SEARCH_BASE_URL = 'https://world.openfoodfacts.org/cgi/search.pl';
+export const OFF_SEARCH_PRIMARY_URL = 'https://search.openfoodfacts.org/search';
+export const OFF_SEARCH_FALLBACK_URL = 'https://world.openfoodfacts.org/cgi/search.pl';
 export const OFF_ATTRIBUTION_URL = 'https://world.openfoodfacts.org/';
 export const OFF_LICENSE_URL = 'https://opendatacommons.org/licenses/odbl/1-0/';
 
@@ -18,7 +19,7 @@ export interface RawOffProduct {
   code?: string;
   product_name?: string;
   product_name_de?: string;
-  brands?: string;
+  brands?: string | string[];
   nutriments?: RawOffNutriments;
 }
 
@@ -66,6 +67,14 @@ function simpleHash(input: string): string {
   return Math.abs(hash).toString(36);
 }
 
+function extractBrand(brands: string | string[] | undefined): string | undefined {
+  if (!brands) return undefined;
+  const first = Array.isArray(brands) ? brands[0] : brands.split(',')[0];
+  if (!first) return undefined;
+  const cleaned = first.replace(/^[a-z]{2}:/i, '').trim();
+  return cleaned || undefined;
+}
+
 /**
  * Normalizes a raw Open Food Facts product record into a clean OffSearchItem,
  * flagging implausible nutrition values (e.g. >900 kcal/100g or >100g macro/100g).
@@ -74,7 +83,7 @@ export function normalizeOffProduct(raw: RawOffProduct): OffSearchItem | null {
   const rawName = (raw.product_name_de || raw.product_name || '').trim();
   if (!rawName) return null;
 
-  const brand = raw.brands?.split(',')[0]?.trim() || undefined;
+  const brand = extractBrand(raw.brands);
   const nutriments = raw.nutriments ?? {};
 
   let kcal = toFiniteNumber(nutriments['energy-kcal_100g'] ?? nutriments['energy-kcal']);
@@ -161,8 +170,51 @@ export interface OffSearchOptions {
   fetchImpl?: typeof fetch;
 }
 
+function buildPrimarySearchUrl(query: string, pageSize: number): string {
+  const params = new URLSearchParams({
+    q: query,
+    page_size: String(pageSize),
+    langs: 'de',
+    fields: 'code,product_name,product_name_de,brands,nutriments',
+  });
+  return `${OFF_SEARCH_PRIMARY_URL}?${params.toString()}`;
+}
+
+function buildFallbackSearchUrl(query: string, pageSize: number): string {
+  const params = new URLSearchParams({
+    search_terms: query,
+    search_simple: '1',
+    action: 'process',
+    json: '1',
+    page_size: String(pageSize),
+    fields: 'code,product_name,product_name_de,brands,nutriments',
+  });
+  return `${OFF_SEARCH_FALLBACK_URL}?${params.toString()}`;
+}
+
+function parseSearchPayload(payload: { hits?: RawOffProduct[]; products?: RawOffProduct[] }): OffSearchItem[] {
+  const rawList = Array.isArray(payload.hits)
+    ? payload.hits
+    : Array.isArray(payload.products)
+      ? payload.products
+      : [];
+
+  const normalized: OffSearchItem[] = [];
+  const seenIds = new Set<string>();
+  for (const raw of rawList) {
+    const item = normalizeOffProduct(raw);
+    if (item && !seenIds.has(item.id)) {
+      seenIds.add(item.id);
+      normalized.push(item);
+    }
+  }
+  return normalized;
+}
+
 /**
- * Searches Open Food Facts products with AbortController support and timeout handling.
+ * Searches Open Food Facts products via the fast Search-a-licious API
+ * (with automatic fallback to legacy cgi/search.pl on 5xx errors),
+ * with AbortController support and timeout handling.
  */
 export async function searchOpenFoodFacts(
   query: string,
@@ -198,45 +250,44 @@ export async function searchOpenFoodFacts(
     controller.abort();
   }, timeoutMs);
 
-  const params = new URLSearchParams({
-    search_terms: trimmed,
-    search_simple: '1',
-    action: 'process',
-    json: '1',
-    page_size: String(pageSize),
-    fields: 'code,product_name,product_name_de,brands,nutriments',
-  });
+  const endpoints = [
+    buildPrimarySearchUrl(trimmed, pageSize),
+    buildFallbackSearchUrl(trimmed, pageSize),
+  ];
 
   try {
-    const response = await fetchFn(`${OFF_SEARCH_BASE_URL}?${params.toString()}`, {
-      method: 'GET',
-      headers: {
-        Accept: 'application/json',
-      },
-      signal: controller.signal,
-    });
+    let lastHttpError: OffSearchError | null = null;
 
-    if (!response.ok) {
-      throw new OffSearchError(
+    for (let i = 0; i < endpoints.length; i++) {
+      const response = await fetchFn(endpoints[i]!, {
+        method: 'GET',
+        headers: {
+          Accept: 'application/json',
+        },
+        signal: controller.signal,
+      });
+
+      if (response.ok) {
+        const payload = (await response.json()) as {
+          hits?: RawOffProduct[];
+          products?: RawOffProduct[];
+        };
+        return parseSearchPayload(payload);
+      }
+
+      lastHttpError = new OffSearchError(
         'http',
         `Open Food Facts antwortete mit Status ${response.status}.`,
         response.status,
       );
-    }
 
-    const payload = (await response.json()) as { products?: RawOffProduct[] };
-    const products = Array.isArray(payload.products) ? payload.products : [];
-
-    const normalized: OffSearchItem[] = [];
-    const seenIds = new Set<string>();
-    for (const raw of products) {
-      const item = normalizeOffProduct(raw);
-      if (item && !seenIds.has(item.id)) {
-        seenIds.add(item.id);
-        normalized.push(item);
+      // Retry fallback endpoint only on 5xx server errors or 429 rate limits
+      if (response.status < 500 && response.status !== 429) {
+        throw lastHttpError;
       }
     }
-    return normalized;
+
+    throw lastHttpError ?? new OffSearchError('network', 'Open Food Facts derzeit nicht erreichbar.');
   } catch (err) {
     if (err instanceof OffSearchError) throw err;
     if (err instanceof DOMException && err.name === 'AbortError') {

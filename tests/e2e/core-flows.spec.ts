@@ -50,7 +50,7 @@ test.describe('CalTrack Local – Core Flows', () => {
   }) => {
     let shouldFail = false;
 
-    await page.route('https://world.openfoodfacts.org/cgi/search.pl*', async (route) => {
+    await page.route(/https:\/\/(search|world)\.openfoodfacts\.org\/.*/, async (route) => {
       if (shouldFail) {
         await route.fulfill({ status: 503, body: 'Service Unavailable' });
         return;
@@ -59,11 +59,11 @@ test.describe('CalTrack Local – Core Flows', () => {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          products: [
+          hits: [
             {
               code: '40012345',
               product_name_de: 'Bio Skyr Natur',
-              brands: 'TestMolkerei',
+              brands: ['xx:TestMolkerei'],
               nutriments: {
                 'energy-kcal_100g': 65,
                 proteins_100g: 11,

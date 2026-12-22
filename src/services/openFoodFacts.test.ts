@@ -41,9 +41,20 @@ describe('openFoodFacts service', () => {
     expect(normalizeOffProduct({ code: '000' })).toBeNull();
   });
 
-  it('fetches and normalizes products from mocked fetch', async () => {
+  it('normalizes Search-a-licious array brands with language prefix', () => {
+    const item = normalizeOffProduct({
+      code: '4002971296808',
+      product_name: 'Skyr Vanille',
+      brands: ['xx:Ehrmann'],
+      nutriments: { 'energy-kcal_100g': 43, proteins_100g: 8.1 },
+    });
+    expect(item?.brand).toBe('Ehrmann');
+    expect(item?.kcalPer100g).toBe(43);
+  });
+
+  it('fetches and normalizes products from mocked fetch (hits format)', async () => {
     const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ products: RAW_OFF_PRODUCTS }), {
+      new Response(JSON.stringify({ hits: RAW_OFF_PRODUCTS }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       }),
@@ -55,8 +66,24 @@ describe('openFoodFacts service', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 
-  it('throws OffSearchError with code "http" on non-200 response', async () => {
-    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+  it('falls back to legacy cgi/search.pl when primary returns 503', async () => {
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ products: RAW_OFF_PRODUCTS }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }),
+      );
+
+    const results = await searchOpenFoodFacts('Skyr', { fetchImpl: mockFetch });
+    expect(results).toHaveLength(2);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('throws OffSearchError with code "http" when all endpoints return 503', async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockImplementation(async () =>
       new Response('Service Unavailable', { status: 503 }),
     );
 
@@ -65,6 +92,7 @@ describe('openFoodFacts service', () => {
       code: 'http',
       status: 503,
     });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
   it('throws OffSearchError with code "timeout" when request exceeds timeoutMs', async () => {
