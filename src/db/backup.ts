@@ -5,7 +5,7 @@ import type { BackupSnapshot, FoodEntry, WeightEntry } from '../domain/types';
 const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
 const mealTypeSchema = z.enum(['breakfast', 'lunch', 'dinner', 'snack']);
-const foodSourceSchema = z.enum(['manual', 'cache', 'off', 'template']);
+const foodSourceSchema = z.enum(['manual', 'cache', 'off', 'template', 'ai']);
 
 const profileSettingsSchema = z.object({
   id: z.literal('default'),

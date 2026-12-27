@@ -28,6 +28,7 @@ import {
   type BiologicalSex,
 } from '../../domain/types';
 import { OFF_ATTRIBUTION_URL, OFF_LICENSE_URL } from '../../services/openFoodFacts';
+import { clearGeminiApiKey } from '../../services/geminiNutrition';
 import { TemplatesSection } from '../templates/TemplatesSection';
 
 type MoreTab = 'targets' | 'templates' | 'data' | 'privacy';
@@ -179,6 +180,7 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
 
   async function handleConfirmReset() {
     await resetAllLocalData();
+    clearGeminiApiKey();
     setResetStep(0);
     notify('success', 'Alle lokalen Daten wurden vollständig gelöscht.');
   }
@@ -539,6 +541,13 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
                 Open Food Facts
               </a>{' '}
               gesendet.
+            </li>
+            <li>
+              <strong>Optionale KI-Schätzung (Gemini BYOK):</strong> Nur wenn du freiwillig deinen
+              eigenen Gemini-API-Key im Tab <em>Suche → KI (Gemini)</em> hinterlegst und eine
+              Schätzung startest, wird deine Mahlzeiten-Beschreibung direkt an die Google Gemini API
+              gesendet. Der Key bleibt ausschließlich lokal im Browser und wird nicht in Backups
+              exportiert.
             </li>
             <li>
               <strong>Lizenzhinweis (ODbL):</strong> Lebensmitteldaten stammen von Open Food Facts

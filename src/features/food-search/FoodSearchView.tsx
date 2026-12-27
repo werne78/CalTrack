@@ -27,8 +27,9 @@ import {
   searchOpenFoodFacts,
   type OffSearchItem,
 } from '../../services/openFoodFacts';
+import { AiEstimatePanel } from './AiEstimatePanel';
 
-type SearchTab = 'off' | 'cache' | 'manual';
+type SearchTab = 'off' | 'ai' | 'cache' | 'manual';
 
 interface FoodSearchViewProps {
   selectedDate: string;
@@ -346,7 +347,7 @@ export function FoodSearchView({
       )}
 
       {/* Sub-navigation tabs */}
-      <div className="grid grid-cols-3 rounded-xl bg-slate-200/70 p-1 text-xs font-medium" role="tablist">
+      <div className="grid grid-cols-4 rounded-xl bg-slate-200/70 p-1 text-xs font-medium" role="tablist">
         <button
           type="button"
           role="tab"
@@ -356,7 +357,18 @@ export function FoodSearchView({
             activeTab === 'off' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
           }`}
         >
-          Suche (OFF)
+          Suche
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'ai'}
+          onClick={() => setActiveTab('ai')}
+          className={`rounded-lg py-2 transition-colors ${
+            activeTab === 'ai' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+          }`}
+        >
+          KI (Gemini)
         </button>
         <button
           type="button"
@@ -367,7 +379,7 @@ export function FoodSearchView({
             activeTab === 'cache' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
           }`}
         >
-          Verlauf &amp; Fav
+          Verlauf
         </button>
         <button
           type="button"
@@ -611,6 +623,19 @@ export function FoodSearchView({
             </p>
           </footer>
         </section>
+      )}
+
+      {/* TAB 1b: KI (Gemini BYOK) */}
+      {activeTab === 'ai' && (
+        <AiEstimatePanel
+          selectedDate={selectedDate}
+          selectedMeal={selectedMeal}
+          isOnline={isOnline}
+          onItemsSaved={(msg) => {
+            showToast(msg);
+            onFoodAdded?.();
+          }}
+        />
       )}
 
       {/* TAB 2: Local Cache & Favorites */}

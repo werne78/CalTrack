@@ -17,11 +17,11 @@ Sämtliche folgenden Daten werden **ausschließlich lokal in der IndexedDB deine
 - Keine Analytics-, Telemetrie-, Crash-Reporting- oder Werbe-SDKs.
 - Keine Drittanbieter-Cookies.
 
-### 3. Einziger externer Netzwerkzugriff: Open Food Facts
-Ausschließlich wenn du im Tab **Suche (OFF)** aktiv nach einem Lebensmittel suchst, sendet dein Browser eine HTTP-GET-Anfrage mit dem Suchbegriff an:
-- `https://world.openfoodfacts.org/cgi/search.pl`
+### 3. Optionale externe Zugriffe
+- **Open Food Facts:** Ausschließlich wenn du im Tab **Suche** aktiv nach einem Lebensmittel suchst, sendet dein Browser eine HTTP-GET-Anfrage mit dem Suchbegriff an `https://search.openfoodfacts.org/search` (Fallback: `https://world.openfoodfacts.org/cgi/search.pl`).
+- **Gemini KI-Schätzung (optional, BYOK):** Nur wenn du freiwillig deinen eigenen Gemini-API-Key im Tab **Suche → KI (Gemini)** hinterlegst und aktiv eine Schätzung auslöst, wird deine Mahlzeiten-Beschreibung direkt an die Google Gemini API (`generativelanguage.googleapis.com`) gesendet. Dein API-Key bleibt ausschließlich lokal im `localStorage` deines Browsers, wird **nicht** in JSON-Backups exportiert und beim vollständigen Daten-Reset mitgelöscht.
 
-Es werden dabei **keine** persönlichen Profil-, Gewichts- oder Tagebuchdaten übertragen. Ausgewählte Produkte werden lokal zwischengespeichert, sodass wiederkehrende Lebensmittel offline genutzt werden können.
+Es werden bei keinem Abruf Profil-, Gewichts- oder Tagebuchdaten übertragen. Ausgewählte Produkte werden lokal zwischengespeichert, sodass wiederkehrende Lebensmittel offline genutzt werden können.
 
 ### 4. Datenkontrolle & Löschung
 - **Export:** Unter *Mehr → Daten* kannst du jederzeit ein vollständiges JSON-Backup sowie CSV-Dateien (Mahlzeiten & Gewicht) exportieren.

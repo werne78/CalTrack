@@ -1,0 +1,466 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Check,
+  ExternalLink,
+  KeyRound,
+  Loader2,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { cachedFoodRepo, foodEntryRepo } from '../../db/repositories';
+import { round1 } from '../../domain/calculations';
+import { MEAL_LABELS, type MealType } from '../../domain/types';
+import {
+  clearGeminiApiKey,
+  estimateMealWithGemini,
+  GEMINI_API_KEY_URL,
+  GeminiNutritionError,
+  getGeminiApiKey,
+  setGeminiApiKey,
+  type EstimatedFoodItem,
+  type GeminiConfidence,
+} from '../../services/geminiNutrition';
+
+interface AiEstimatePanelProps {
+  selectedDate: string;
+  selectedMeal: MealType;
+  isOnline: boolean;
+  onItemsSaved: (message: string) => void;
+}
+
+const EXAMPLE_PROMPTS = [
+  '2 Scheiben Vollkornbrot mit Frischkäse und 2 gekochte Eier',
+  '1 mittelgroßer Teller Spaghetti Bolognese mit Parmesan',
+  '250 g Magerquark mit 1 Banane und 30 g Haferflocken',
+];
+
+const CONFIDENCE_STYLES: Record<GeminiConfidence, { label: string; className: string }> = {
+  high: { label: 'genau', className: 'bg-emerald-100 text-emerald-800' },
+  medium: { label: 'geschätzt', className: 'bg-amber-100 text-amber-800' },
+  low: { label: 'grob', className: 'bg-rose-100 text-rose-800' },
+};
+
+export function AiEstimatePanel({
+  selectedDate,
+  selectedMeal,
+  isOnline,
+  onItemsSaved,
+}: AiEstimatePanelProps) {
+  const [apiKey, setApiKey] = useState<string>(() => getGeminiApiKey());
+  const [keyInput, setKeyInput] = useState('');
+  const [showKeyConfig, setShowKeyConfig] = useState<boolean>(() => !getGeminiApiKey());
+
+  const [prompt, setPrompt] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [draftItems, setDraftItems] = useState<EstimatedFoodItem[]>([]);
+  const [estimateNote, setEstimateNote] = useState<string | undefined>(undefined);
+  const [saveToCache, setSaveToCache] = useState(false);
+
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => abortRef.current?.abort();
+  }, []);
+
+  function handleSaveKey(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = keyInput.trim();
+    if (!trimmed) return;
+    setGeminiApiKey(trimmed);
+    setApiKey(trimmed);
+    setKeyInput('');
+    setShowKeyConfig(false);
+    setError(null);
+  }
+
+  function handleRemoveKey() {
+    clearGeminiApiKey();
+    setApiKey('');
+    setKeyInput('');
+    setShowKeyConfig(true);
+    setDraftItems([]);
+    setEstimateNote(undefined);
+  }
+
+  async function handleEstimate(e: React.FormEvent) {
+    e.preventDefault();
+    if (!prompt.trim() || !apiKey) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const result = await estimateMealWithGemini(prompt, {
+        apiKey,
+        signal: controller.signal,
+      });
+      setDraftItems(result.items);
+      setEstimateNote(result.note);
+    } catch (err) {
+      if (err instanceof GeminiNutritionError && err.code === 'aborted') return;
+      setError(
+        err instanceof Error ? err.message : 'Fehler bei der KI-Schätzung mit Gemini.',
+      );
+    } finally {
+      if (abortRef.current === controller) {
+        setIsLoading(false);
+      }
+    }
+  }
+
+  function updateDraftItem(
+    index: number,
+    field: keyof Omit<EstimatedFoodItem, 'confidence'>,
+    value: string,
+  ) {
+    setDraftItems((prev) =>
+      prev.map((item, idx) => {
+        if (idx !== index) return item;
+        if (field === 'name') return { ...item, name: value };
+        const parsed = Math.max(0, Number(value) || 0);
+        return {
+          ...item,
+          [field]: field === 'grams' || field === 'kcal' ? Math.round(parsed) : round1(parsed),
+        };
+      }),
+    );
+  }
+
+  function removeDraftItem(index: number) {
+    setDraftItems((prev) => prev.filter((_, idx) => idx !== index));
+  }
+
+  async function handleConfirmAll() {
+    if (draftItems.length === 0) return;
+
+    for (const item of draftItems) {
+      const name = item.name.trim();
+      if (!name) continue;
+      const grams = Math.max(1, item.grams);
+      await foodEntryRepo.add({
+        date: selectedDate,
+        meal: selectedMeal,
+        name,
+        grams,
+        kcal: item.kcal,
+        proteinG: item.proteinG,
+        carbsG: item.carbsG,
+        fatG: item.fatG,
+        source: 'ai',
+      });
+
+      if (saveToCache && grams > 0) {
+        const factor = 100 / grams;
+        await cachedFoodRepo.upsert({
+          id: `local:${name.toLowerCase().replace(/\s+/g, '-')}`,
+          name,
+          kcalPer100g: Math.round(item.kcal * factor),
+          proteinPer100g: round1(item.proteinG * factor),
+          carbsPer100g: round1(item.carbsG * factor),
+          fatPer100g: round1(item.fatG * factor),
+          isFavorite: false,
+        });
+      }
+    }
+
+    const count = draftItems.length;
+    setDraftItems([]);
+    setEstimateNote(undefined);
+    setPrompt('');
+    onItemsSaved(
+      count === 1
+        ? '1 KI-Position gespeichert.'
+        : `${count} KI-Positionen gespeichert.`,
+    );
+  }
+
+  const totalKcal = draftItems.reduce((sum, i) => sum + i.kcal, 0);
+  const totalProtein = round1(draftItems.reduce((sum, i) => sum + i.proteinG, 0));
+
+  if (showKeyConfig || !apiKey) {
+    return (
+      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <KeyRound className="h-4 w-4 text-emerald-600 shrink-0" />
+            <h2 className="text-sm font-semibold text-slate-900">
+              Gemini KI-Schätzung (eigener API-Key)
+            </h2>
+          </div>
+          {apiKey && (
+            <button
+              type="button"
+              onClick={() => setShowKeyConfig(false)}
+              aria-label="Key-Einstellung schließen"
+              className="rounded p-1 text-slate-400 hover:text-slate-700"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        <p className="text-xs text-slate-600 leading-relaxed">
+          Beschreibe ganze Mahlzeiten in Alltagssprache (z. B. Restaurant oder selbst gekocht) und
+          lasse Nährwerte automatisch schätzen. Dafür hinterlegst du einmalig deinen eigenen{' '}
+          <a
+            href={GEMINI_API_KEY_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-0.5 font-medium text-emerald-700 underline"
+          >
+            kostenlosen Gemini-API-Key (Google AI Studio)
+            <ExternalLink className="h-3 w-3" />
+          </a>
+          .
+        </p>
+
+        <form onSubmit={handleSaveKey} className="space-y-2">
+          <label htmlFor="gemini-api-key-input" className="block text-xs font-medium text-slate-700">
+            Gemini API-Key
+          </label>
+          <input
+            id="gemini-api-key-input"
+            type="password"
+            autoComplete="off"
+            required
+            value={keyInput}
+            onChange={(e) => setKeyInput(e.target.value)}
+            placeholder="AIza..."
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+          />
+          <button
+            type="submit"
+            className="w-full rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            Key lokal speichern
+          </button>
+        </form>
+
+        {apiKey && (
+          <button
+            type="button"
+            onClick={handleRemoveKey}
+            className="w-full rounded-lg border border-rose-200 bg-rose-50 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100"
+          >
+            Gespeicherten Key entfernen
+          </button>
+        )}
+
+        <p className="text-[11px] text-slate-500">
+          Datenschutz: Dein Key wird ausschließlich lokal in diesem Browser gespeichert und{' '}
+          <strong>nicht</strong> in JSON-Backups exportiert. Nur deine Mahlzeiten-Beschreibung wird
+          bei Klick an die Gemini API gesendet.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-3">
+      <form
+        onSubmit={handleEstimate}
+        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+      >
+        <div className="flex items-center justify-between">
+          <label htmlFor="ai-meal-prompt" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <Sparkles className="h-4 w-4 text-emerald-600" />
+            Mahlzeit beschreiben
+          </label>
+          <button
+            type="button"
+            onClick={() => setShowKeyConfig(true)}
+            className="text-xs font-medium text-slate-500 underline hover:text-emerald-700"
+          >
+            API-Key verwalten
+          </button>
+        </div>
+
+        <textarea
+          id="ai-meal-prompt"
+          rows={3}
+          required
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="z. B. 2 Scheiben Vollkornbrot mit Frischkäse, 2 gekochte Eier und 1 Apfel"
+          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+        />
+
+        <div className="flex flex-wrap gap-1.5">
+          {EXAMPLE_PROMPTS.map((ex, idx) => (
+            <button
+              key={idx}
+              type="button"
+              onClick={() => setPrompt(ex)}
+              className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600 hover:bg-slate-200 text-left"
+            >
+              {ex.length > 36 ? `${ex.slice(0, 36)}…` : ex}
+            </button>
+          ))}
+        </div>
+
+        <button
+          type="submit"
+          disabled={isLoading || !isOnline || prompt.trim().length < 2}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Gemini schätzt Nährwerte…
+            </>
+          ) : (
+            <>
+              <Sparkles className="h-4 w-4" />
+              Mit Gemini schätzen
+            </>
+          )}
+        </button>
+      </form>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+        >
+          {error}
+        </div>
+      )}
+
+      {draftItems.length > 0 && (
+        <div
+          className="rounded-xl border-2 border-emerald-500 bg-white p-4 shadow-md space-y-3"
+          data-testid="ai-estimate-review"
+        >
+          <div className="flex items-baseline justify-between">
+            <h3 className="text-sm font-semibold text-slate-900">
+              Vorschlag prüfen ({draftItems.length})
+            </h3>
+            <span className="text-xs font-semibold text-emerald-700">
+              Gesamt: {totalKcal} kcal · {totalProtein} g P
+            </span>
+          </div>
+
+          {estimateNote && (
+            <p className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
+              Hinweis: {estimateNote}
+            </p>
+          )}
+
+          <div className="space-y-3">
+            {draftItems.map((item, idx) => {
+              const badge = CONFIDENCE_STYLES[item.confidence];
+              return (
+                <div
+                  key={idx}
+                  className="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 space-y-2"
+                >
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      aria-label={`Position ${idx + 1} Name`}
+                      value={item.name}
+                      onChange={(e) => updateDraftItem(idx, 'name', e.target.value)}
+                      className="flex-1 rounded border border-slate-300 bg-white px-2 py-1 text-sm font-medium"
+                    />
+                    <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${badge.className}`}>
+                      {badge.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeDraftItem(idx)}
+                      aria-label={`${item.name} entfernen`}
+                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-5 gap-1.5 text-[11px]">
+                    <label className="text-slate-600">
+                      g
+                      <input
+                        type="number"
+                        min="1"
+                        value={item.grams}
+                        onChange={(e) => updateDraftItem(idx, 'grams', e.target.value)}
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                      />
+                    </label>
+                    <label className="text-slate-600">
+                      kcal
+                      <input
+                        type="number"
+                        min="0"
+                        value={item.kcal}
+                        onChange={(e) => updateDraftItem(idx, 'kcal', e.target.value)}
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                      />
+                    </label>
+                    <label className="text-slate-600">
+                      Prot (g)
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        value={item.proteinG}
+                        onChange={(e) => updateDraftItem(idx, 'proteinG', e.target.value)}
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                      />
+                    </label>
+                    <label className="text-slate-600">
+                      KH (g)
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        value={item.carbsG}
+                        onChange={(e) => updateDraftItem(idx, 'carbsG', e.target.value)}
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                      />
+                    </label>
+                    <label className="text-slate-600">
+                      Fett (g)
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.1"
+                        value={item.fatG}
+                        onChange={(e) => updateDraftItem(idx, 'fatG', e.target.value)}
+                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                      />
+                    </label>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <label className="flex items-center gap-2 text-xs text-slate-700">
+            <input
+              type="checkbox"
+              checked={saveToCache}
+              onChange={(e) => setSaveToCache(e.target.checked)}
+              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+            />
+            Positionen auch im lokalen Verlauf/Cache speichern
+          </label>
+
+          <button
+            type="button"
+            onClick={() => void handleConfirmAll()}
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          >
+            <Check className="h-4 w-4" />
+            Zu {MEAL_LABELS[selectedMeal]} hinzufügen
+          </button>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,6 +1,6 @@
 export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
-export type FoodSource = 'manual' | 'cache' | 'off' | 'template';
+export type FoodSource = 'manual' | 'cache' | 'off' | 'template' | 'ai';
 
 export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active';
 
