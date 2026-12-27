@@ -3,6 +3,7 @@ import {
   clearGeminiApiKey,
   estimateMealWithGemini,
   GeminiNutritionError,
+  getCachedGeminiModel,
   getGeminiApiKey,
   parseGeminiEstimateJson,
   setGeminiApiKey,
@@ -139,5 +140,74 @@ describe('geminiNutrition service', () => {
         timeoutMs: 20,
       }),
     ).rejects.toBeInstanceOf(GeminiNutritionError);
+  });
+
+  it('auto-discovers an active Gemini Flash model via v1beta/models on 404 and caches it', async () => {
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      // 1. Initial model returns 404
+      .mockResolvedValueOnce(new Response('Not Found', { status: 404 }))
+      // 2. Models list returns active models
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            models: [
+              {
+                name: 'models/text-embedding-004',
+                supportedGenerationMethods: ['embedContent'],
+              },
+              {
+                name: 'models/gemini-3.5-flash',
+                supportedGenerationMethods: ['generateContent'],
+              },
+              {
+                name: 'models/gemini-3.5-flash-lite',
+                supportedGenerationMethods: ['generateContent'],
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      // 3. Retry with discovered model succeeds
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        items: [
+                          {
+                            name: 'Apfel',
+                            grams: 150,
+                            kcal: 78,
+                            proteinG: 0.5,
+                            carbsG: 19,
+                            fatG: 0.3,
+                            confidence: 'high',
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    const res = await estimateMealWithGemini('1 Apfel', {
+      apiKey: 'AIzaTestKey',
+      fetchImpl: mockFetch,
+    });
+
+    expect(res.items[0]?.name).toBe('Apfel');
+    expect(getCachedGeminiModel()).toBe('gemini-3.5-flash');
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 });

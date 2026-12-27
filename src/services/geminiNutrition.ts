@@ -1,7 +1,8 @@
 import { round1 } from '../domain/calculations';
 
 export const GEMINI_STORAGE_KEY = 'caltrack_gemini_api_key';
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+export const GEMINI_MODEL_STORAGE_KEY = 'caltrack_gemini_model';
+export const DEFAULT_GEMINI_MODEL = 'gemini-flash-latest';
 export const GEMINI_API_KEY_URL = 'https://aistudio.google.com/apikey';
 
 export type GeminiConfidence = 'high' | 'medium' | 'low';
@@ -75,7 +76,87 @@ export function setGeminiApiKey(key: string): void {
 }
 
 export function clearGeminiApiKey(): void {
-  getStorage()?.removeItem(GEMINI_STORAGE_KEY);
+  const storage = getStorage();
+  storage?.removeItem(GEMINI_STORAGE_KEY);
+  storage?.removeItem(GEMINI_MODEL_STORAGE_KEY);
+}
+
+export function getCachedGeminiModel(): string {
+  return getStorage()?.getItem(GEMINI_MODEL_STORAGE_KEY)?.trim() || DEFAULT_GEMINI_MODEL;
+}
+
+export function setCachedGeminiModel(model: string): void {
+  const storage = getStorage();
+  if (!storage) return;
+  const trimmed = model.trim();
+  if (trimmed) {
+    storage.setItem(GEMINI_MODEL_STORAGE_KEY, trimmed);
+  }
+}
+
+interface RawGeminiModelInfo {
+  name?: string;
+  supportedGenerationMethods?: string[];
+}
+
+function scoreGeminiModel(modelId: string): number {
+  const lower = modelId.toLowerCase();
+  if (
+    lower.includes('embedding') ||
+    lower.includes('tts') ||
+    lower.includes('image') ||
+    lower.includes('audio') ||
+    lower.includes('veo') ||
+    lower.includes('robotics') ||
+    lower.includes('aqa')
+  ) {
+    return -1;
+  }
+  if (!lower.startsWith('gemini-')) return -1;
+
+  let score = 10;
+  if (lower.includes('flash')) score += 50;
+  if (lower.includes('lite')) score -= 5;
+  if (lower.includes('exp') || lower.includes('preview')) score -= 3;
+  if (lower.includes('latest')) score += 10;
+
+  const versionMatch = lower.match(/gemini-(\d+)(?:\.(\d+))?/);
+  if (versionMatch) {
+    const major = Number(versionMatch[1]) || 0;
+    const minor = Number(versionMatch[2]) || 0;
+    score += major * 10 + minor;
+  }
+  return score;
+}
+
+export async function discoverBestGeminiModel(
+  apiKey: string,
+  options: { signal?: AbortSignal; fetchImpl?: typeof fetch; exclude?: string } = {},
+): Promise<string | null> {
+  const fetchFn = options.fetchImpl ?? fetch;
+  const response = await fetchFn('https://generativelanguage.googleapis.com/v1beta/models', {
+    method: 'GET',
+    headers: {
+      Accept: 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    signal: options.signal,
+  });
+
+  if (!response.ok) return null;
+
+  const payload = (await response.json()) as { models?: RawGeminiModelInfo[] };
+  const models = Array.isArray(payload.models) ? payload.models : [];
+
+  const candidates = models
+    .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+    .map((m) => (m.name ?? '').replace(/^models\//, '').trim())
+    .filter((id) => id && id !== options.exclude)
+    .map((id) => ({ id, score: scoreGeminiModel(id) }))
+    .filter((item) => item.score >= 0)
+    .sort((a, b) => b.score - a.score);
+
+  return candidates[0]?.id ?? null;
 }
 
 interface RawGeminiItem {
@@ -211,7 +292,7 @@ export async function estimateMealWithGemini(
     );
   }
 
-  const model = options.model ?? DEFAULT_GEMINI_MODEL;
+  const initialModel = options.model ?? getCachedGeminiModel();
   const timeoutMs = options.timeoutMs ?? 15000;
   const fetchFn = options.fetchImpl ?? fetch;
 
@@ -231,39 +312,69 @@ export async function estimateMealWithGemini(
     controller.abort();
   }, timeoutMs);
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const requestBody = JSON.stringify({
+    systemInstruction: {
+      parts: [{ text: SYSTEM_PROMPT }],
+    },
+    contents: [
+      {
+        role: 'user',
+        parts: [{ text: trimmed }],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+      responseSchema: RESPONSE_SCHEMA,
+    },
+  });
 
-  try {
-    const response = await fetchFn(url, {
+  async function callGenerate(modelId: string): Promise<Response> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
+    return fetchFn(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
       },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: SYSTEM_PROMPT }],
-        },
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: trimmed }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          responseMimeType: 'application/json',
-          responseSchema: RESPONSE_SCHEMA,
-        },
-      }),
+      body: requestBody,
       signal: controller.signal,
     });
+  }
+
+  try {
+    let activeModel = initialModel;
+    let response = await callGenerate(activeModel);
+
+    // If the model ID is retired or unavailable (404), auto-discover an active model for this API key
+    if (response.status === 404 && !options.model) {
+      const discovered = await discoverBestGeminiModel(apiKey, {
+        signal: controller.signal,
+        fetchImpl: fetchFn,
+        exclude: activeModel,
+      });
+      if (discovered) {
+        activeModel = discovered;
+        setCachedGeminiModel(discovered);
+        response = await callGenerate(activeModel);
+      }
+    }
 
     if (!response.ok) {
+      let detail = '';
+      try {
+        const errBody = (await response.json()) as { error?: { message?: string } };
+        if (errBody.error?.message) {
+          detail = ` (${errBody.error.message})`;
+        }
+      } catch {
+        // ignore non-JSON error body
+      }
+
       if (response.status === 400 || response.status === 401 || response.status === 403) {
         throw new GeminiNutritionError(
           'invalid_key',
-          `Gemini-API-Key ungültig oder nicht berechtigt (Status ${response.status}). Bitte Key prüfen.`,
+          `Gemini-API-Key ungültig oder nicht berechtigt (Status ${response.status})${detail}`,
           response.status,
         );
       }
@@ -276,7 +387,7 @@ export async function estimateMealWithGemini(
       }
       throw new GeminiNutritionError(
         'http',
-        `Gemini API antwortete mit Status ${response.status}.`,
+        `Gemini API antwortete mit Status ${response.status} für Modell „${activeModel}“${detail}`,
         response.status,
       );
     }
