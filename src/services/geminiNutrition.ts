@@ -268,6 +268,17 @@ const SYSTEM_PROMPT =
   'Zerlege die Beschreibung einer Mahlzeit in sinnvolle Einzelpositionen mit realistischen Portionsgrößen in Gramm (g) sowie Kalorien (kcal), Protein (proteinG), Kohlenhydraten (carbsG) und Fett (fatG) für die jeweilige Gesamtportion (nicht pro 100g, außer es wurden 100g genannt). ' +
   'Verwende deutsche Lebensmittelnamen und gib bei Bedarf eine sehr kurze deutsche Notiz (note) zu getroffenen Portionsannahmen an.';
 
+function buildThinkingConfig(modelId: string): Record<string, unknown> | undefined {
+  const lower = modelId.toLowerCase();
+  if (lower.includes('gemini-3')) {
+    return { thinkingLevel: 'MINIMAL' };
+  }
+  if (lower.includes('gemini-2.5') || lower.includes('flash-latest')) {
+    return { thinkingBudget: 0 };
+  }
+  return undefined;
+}
+
 export async function estimateMealWithGemini(
   description: string,
   options: EstimateNutritionOptions,
@@ -293,7 +304,7 @@ export async function estimateMealWithGemini(
   }
 
   const initialModel = options.model ?? getCachedGeminiModel();
-  const timeoutMs = options.timeoutMs ?? 15000;
+  const timeoutMs = options.timeoutMs ?? 45000;
   const fetchFn = options.fetchImpl ?? fetch;
 
   const controller = new AbortController();
@@ -312,39 +323,49 @@ export async function estimateMealWithGemini(
     controller.abort();
   }, timeoutMs);
 
-  const requestBody = JSON.stringify({
-    systemInstruction: {
-      parts: [{ text: SYSTEM_PROMPT }],
-    },
-    contents: [
-      {
-        role: 'user',
-        parts: [{ text: trimmed }],
-      },
-    ],
-    generationConfig: {
+  async function callGenerate(modelId: string, includeThinkingConfig: boolean): Promise<Response> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
+    const thinkingConfig = includeThinkingConfig ? buildThinkingConfig(modelId) : undefined;
+    const generationConfig: Record<string, unknown> = {
       temperature: 0.2,
+      maxOutputTokens: 1024,
       responseMimeType: 'application/json',
       responseSchema: RESPONSE_SCHEMA,
-    },
-  });
+    };
+    if (thinkingConfig) {
+      generationConfig.thinkingConfig = thinkingConfig;
+    }
 
-  async function callGenerate(modelId: string): Promise<Response> {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelId)}:generateContent`;
     return fetchFn(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
       },
-      body: requestBody,
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: SYSTEM_PROMPT }],
+        },
+        contents: [
+          {
+            role: 'user',
+            parts: [{ text: trimmed }],
+          },
+        ],
+        generationConfig,
+      }),
       signal: controller.signal,
     });
   }
 
   try {
     let activeModel = initialModel;
-    let response = await callGenerate(activeModel);
+    let response = await callGenerate(activeModel, true);
+
+    // If a model rejects thinkingConfig with 400, retry once without thinkingConfig
+    if (response.status === 400 && buildThinkingConfig(activeModel)) {
+      response = await callGenerate(activeModel, false);
+    }
 
     // If the model ID is retired or unavailable (404), auto-discover an active model for this API key
     if (response.status === 404 && !options.model) {
@@ -356,7 +377,10 @@ export async function estimateMealWithGemini(
       if (discovered) {
         activeModel = discovered;
         setCachedGeminiModel(discovered);
-        response = await callGenerate(activeModel);
+        response = await callGenerate(activeModel, true);
+        if (response.status === 400 && buildThinkingConfig(activeModel)) {
+          response = await callGenerate(activeModel, false);
+        }
       }
     }
 

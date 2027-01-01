@@ -105,6 +105,11 @@ describe('geminiNutrition service', () => {
 
     const [, init] = mockFetch.mock.calls[0]!;
     expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('AIzaTestKey');
+    const sentBody = JSON.parse(String(init?.body)) as {
+      generationConfig?: { thinkingConfig?: { thinkingBudget?: number }; maxOutputTokens?: number };
+    };
+    expect(sentBody.generationConfig?.thinkingConfig?.thinkingBudget).toBe(0);
+    expect(sentBody.generationConfig?.maxOutputTokens).toBe(1024);
   });
 
   it('maps 403 to invalid_key and 429 to rate_limit', async () => {

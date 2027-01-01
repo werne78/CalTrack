@@ -304,23 +304,37 @@ export function AiEstimatePanel({
           ))}
         </div>
 
-        <button
-          type="submit"
-          disabled={isLoading || !isOnline || prompt.trim().length < 2}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Gemini schätzt Nährwerte…
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-4 w-4" />
-              Mit Gemini schätzen
-            </>
+        <div className="flex gap-2">
+          <button
+            type="submit"
+            disabled={isLoading || !isOnline || prompt.trim().length < 2}
+            className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Gemini schätzt Nährwerte…
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4" />
+                Mit Gemini schätzen
+              </>
+            )}
+          </button>
+          {isLoading && (
+            <button
+              type="button"
+              onClick={() => {
+                abortRef.current?.abort();
+                setIsLoading(false);
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Abbrechen
+            </button>
           )}
-        </button>
+        </div>
       </form>
 
       {error && (
