@@ -7,6 +7,7 @@ import {
   getGeminiApiKey,
   parseGeminiEstimateJson,
   setGeminiApiKey,
+  testGeminiApiKey,
 } from './geminiNutrition';
 
 describe('geminiNutrition service', () => {
@@ -150,9 +151,7 @@ describe('geminiNutrition service', () => {
   it('auto-discovers an active Gemini Flash model via v1beta/models on 404 and caches it', async () => {
     const mockFetch = vi
       .fn<typeof fetch>()
-      // 1. Initial model returns 404
       .mockResolvedValueOnce(new Response('Not Found', { status: 404 }))
-      // 2. Models list returns active models
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -174,7 +173,6 @@ describe('geminiNutrition service', () => {
           { status: 200, headers: { 'Content-Type': 'application/json' } },
         ),
       )
-      // 3. Retry with discovered model succeeds
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -214,5 +212,37 @@ describe('geminiNutrition service', () => {
     expect(res.items[0]?.name).toBe('Apfel');
     expect(getCachedGeminiModel()).toBe('gemini-3.5-flash');
     expect(mockFetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('validates a working Gemini API key via testGeminiApiKey and caches the best model', async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          models: [
+            { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const check = await testGeminiApiKey('AIzaValidKey', { fetchImpl: mockFetch });
+    expect(check.ok).toBe(true);
+    expect(check.model).toBe('gemini-2.5-flash');
+    expect(getCachedGeminiModel()).toBe('gemini-2.5-flash');
+  });
+
+  it('reports invalid API key clearly in testGeminiApiKey', async () => {
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ error: { message: 'API key not valid.' } }), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    const check = await testGeminiApiKey('bad-key', { fetchImpl: mockFetch });
+    expect(check.ok).toBe(false);
+    expect(check.message).toContain('Status 400');
+    expect(check.message).toContain('API key not valid.');
   });
 });

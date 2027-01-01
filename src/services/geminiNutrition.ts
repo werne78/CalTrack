@@ -129,6 +129,137 @@ function scoreGeminiModel(modelId: string): number {
   return score;
 }
 
+export interface GeminiKeyCheckResult {
+  ok: boolean;
+  message: string;
+  model?: string;
+  availableModelCount?: number;
+  latencyMs: number;
+}
+
+export async function testGeminiApiKey(
+  apiKey: string,
+  options: { signal?: AbortSignal; timeoutMs?: number; fetchImpl?: typeof fetch } = {},
+): Promise<GeminiKeyCheckResult> {
+  const startedAt = Date.now();
+  const trimmed = apiKey.trim();
+  if (!trimmed) {
+    return {
+      ok: false,
+      message: 'Bitte zuerst einen Gemini-API-Key eingeben.',
+      latencyMs: 0,
+    };
+  }
+
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return {
+      ok: false,
+      message: 'Offline – API-Key kann ohne Internetverbindung nicht geprüft werden.',
+      latencyMs: 0,
+    };
+  }
+
+  const timeoutMs = options.timeoutMs ?? 15000;
+  const fetchFn = options.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onExternalAbort = () => controller.abort();
+  if (options.signal) {
+    options.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
+  const timerId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  try {
+    const response = await fetchFn('https://generativelanguage.googleapis.com/v1beta/models', {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'x-goog-api-key': trimmed,
+      },
+      signal: controller.signal,
+    });
+
+    const latencyMs = Date.now() - startedAt;
+
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const errBody = (await response.json()) as { error?: { message?: string } };
+        if (errBody.error?.message) detail = ` – ${errBody.error.message}`;
+      } catch {
+        // ignore non-JSON body
+      }
+
+      if (response.status === 400 || response.status === 401 || response.status === 403) {
+        return {
+          ok: false,
+          message: `API-Key ungültig oder nicht berechtigt (Status ${response.status})${detail}`,
+          latencyMs,
+        };
+      }
+      if (response.status === 429) {
+        return {
+          ok: false,
+          message: `API-Key erkannt, aber Rate-Limit erreicht (Status 429)${detail}`,
+          latencyMs,
+        };
+      }
+      return {
+        ok: false,
+        message: `Gemini API antwortete mit Status ${response.status}${detail}`,
+        latencyMs,
+      };
+    }
+
+    const payload = (await response.json()) as { models?: RawGeminiModelInfo[] };
+    const models = Array.isArray(payload.models) ? payload.models : [];
+    const candidates = models
+      .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
+      .map((m) => (m.name ?? '').replace(/^models\//, '').trim())
+      .filter(Boolean)
+      .map((id) => ({ id, score: scoreGeminiModel(id) }))
+      .filter((item) => item.score >= 0)
+      .sort((a, b) => b.score - a.score);
+
+    const bestModel = candidates[0]?.id;
+    if (bestModel) {
+      setCachedGeminiModel(bestModel);
+    }
+
+    return {
+      ok: true,
+      model: bestModel,
+      availableModelCount: candidates.length,
+      latencyMs,
+      message: bestModel
+        ? `API-Key gültig (${latencyMs} ms) · Aktives Modell: ${bestModel}`
+        : `API-Key gültig (${latencyMs} ms), aber kein passendes Gemini-Modell gefunden.`,
+    };
+  } catch (err) {
+    const latencyMs = Date.now() - startedAt;
+    if (err instanceof DOMException && err.name === 'AbortError' && timedOut) {
+      return {
+        ok: false,
+        message: 'Zeitüberschreitung beim Prüfen des API-Keys (15 s).',
+        latencyMs,
+      };
+    }
+    return {
+      ok: false,
+      message: 'Netzwerkfehler beim Prüfen des API-Keys. Bitte Internetverbindung/Blocker prüfen.',
+      latencyMs,
+    };
+  } finally {
+    clearTimeout(timerId);
+    options.signal?.removeEventListener('abort', onExternalAbort);
+  }
+}
+
 export async function discoverBestGeminiModel(
   apiKey: string,
   options: { signal?: AbortSignal; fetchImpl?: typeof fetch; exclude?: string } = {},

@@ -18,8 +18,10 @@ import {
   GeminiNutritionError,
   getGeminiApiKey,
   setGeminiApiKey,
+  testGeminiApiKey,
   type EstimatedFoodItem,
   type GeminiConfidence,
+  type GeminiKeyCheckResult,
 } from '../../services/geminiNutrition';
 
 interface AiEstimatePanelProps {
@@ -50,6 +52,8 @@ export function AiEstimatePanel({
   const [apiKey, setApiKey] = useState<string>(() => getGeminiApiKey());
   const [keyInput, setKeyInput] = useState('');
   const [showKeyConfig, setShowKeyConfig] = useState<boolean>(() => !getGeminiApiKey());
+  const [isTestingKey, setIsTestingKey] = useState(false);
+  const [keyCheckResult, setKeyCheckResult] = useState<GeminiKeyCheckResult | null>(null);
 
   const [prompt, setPrompt] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -72,7 +76,28 @@ export function AiEstimatePanel({
     setApiKey(trimmed);
     setKeyInput('');
     setShowKeyConfig(false);
+    setKeyCheckResult(null);
     setError(null);
+  }
+
+  async function handleTestKey() {
+    const candidateKey = keyInput.trim() || apiKey;
+    if (!candidateKey) {
+      setKeyCheckResult({
+        ok: false,
+        message: 'Bitte zuerst einen API-Key eingeben.',
+        latencyMs: 0,
+      });
+      return;
+    }
+    setIsTestingKey(true);
+    setKeyCheckResult(null);
+    try {
+      const result = await testGeminiApiKey(candidateKey);
+      setKeyCheckResult(result);
+    } finally {
+      setIsTestingKey(false);
+    }
   }
 
   function handleRemoveKey() {
@@ -80,6 +105,7 @@ export function AiEstimatePanel({
     setApiKey('');
     setKeyInput('');
     setShowKeyConfig(true);
+    setKeyCheckResult(null);
     setDraftItems([]);
     setEstimateNote(undefined);
   }
@@ -234,13 +260,43 @@ export function AiEstimatePanel({
             placeholder="AIza..."
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
           />
-          <button
-            type="submit"
-            className="w-full rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
-          >
-            Key lokal speichern
-          </button>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={isTestingKey || !isOnline || (!keyInput.trim() && !apiKey)}
+              onClick={() => void handleTestKey()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            >
+              {isTestingKey ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Prüfe…
+                </>
+              ) : (
+                'Key testen'
+              )}
+            </button>
+            <button
+              type="submit"
+              className="rounded-lg bg-emerald-600 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            >
+              Key lokal speichern
+            </button>
+          </div>
         </form>
+
+        {keyCheckResult && (
+          <div
+            role={keyCheckResult.ok ? 'status' : 'alert'}
+            className={`rounded-lg border px-3 py-2 text-xs font-medium ${
+              keyCheckResult.ok
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-rose-200 bg-rose-50 text-rose-800'
+            }`}
+          >
+            {keyCheckResult.message}
+          </div>
+        )}
 
         {apiKey && (
           <button
