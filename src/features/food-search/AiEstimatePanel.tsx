@@ -16,7 +16,9 @@ import {
   estimateMealWithGemini,
   GEMINI_API_KEY_URL,
   GeminiNutritionError,
+  getCachedGeminiModel,
   getGeminiApiKey,
+  setCachedGeminiModel,
   setGeminiApiKey,
   testGeminiApiKey,
   type EstimatedFoodItem,
@@ -50,6 +52,8 @@ export function AiEstimatePanel({
   onItemsSaved,
 }: AiEstimatePanelProps) {
   const [apiKey, setApiKey] = useState<string>(() => getGeminiApiKey());
+  const [activeModel, setActiveModel] = useState<string>(() => getCachedGeminiModel());
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
   const [keyInput, setKeyInput] = useState('');
   const [showKeyConfig, setShowKeyConfig] = useState<boolean>(() => !getGeminiApiKey());
   const [isTestingKey, setIsTestingKey] = useState(false);
@@ -95,6 +99,8 @@ export function AiEstimatePanel({
     try {
       const result = await testGeminiApiKey(candidateKey);
       setKeyCheckResult(result);
+      if (result.model) setActiveModel(result.model);
+      if (result.availableModels) setAvailableModels(result.availableModels);
     } finally {
       setIsTestingKey(false);
     }
@@ -128,6 +134,7 @@ export function AiEstimatePanel({
       });
       setDraftItems(result.items);
       setEstimateNote(result.note);
+      if (result.usedModel) setActiveModel(result.usedModel);
     } catch (err) {
       if (err instanceof GeminiNutritionError && err.code === 'aborted') return;
       setError(
@@ -295,6 +302,29 @@ export function AiEstimatePanel({
             }`}
           >
             {keyCheckResult.message}
+          </div>
+        )}
+
+        {availableModels.length > 0 && (
+          <div>
+            <label htmlFor="gemini-model-select" className="block text-xs font-medium text-slate-700">
+              Bevorzugtes Gemini-Modell
+            </label>
+            <select
+              id="gemini-model-select"
+              value={activeModel}
+              onChange={(e) => {
+                setActiveModel(e.target.value);
+                setCachedGeminiModel(e.target.value);
+              }}
+              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+            >
+              {availableModels.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 

@@ -125,7 +125,11 @@ describe('geminiNutrition service', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(new Response('Too Many Requests', { status: 429 }));
     await expect(
-      estimateMealWithGemini('Apfel', { apiKey: 'ok', model: 'gemini-2.5-flash', fetchImpl: fetch429 }),
+      estimateMealWithGemini('Apfel', {
+        apiKey: 'ok',
+        model: 'gemini-2.5-flash',
+        fetchImpl: fetch429,
+      }),
     ).rejects.toMatchObject({ code: 'rate_limit', status: 429 });
   });
 
@@ -139,7 +143,7 @@ describe('geminiNutrition service', () => {
         new Response(
           JSON.stringify({
             models: [
-              { name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] },
+              { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
             ],
           }),
           { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -182,7 +186,7 @@ describe('geminiNutrition service', () => {
     });
 
     expect(res.items[0]?.name).toBe('Banane');
-    expect(res.usedModel).toBe('gemini-2.5-flash-lite');
+    expect(res.usedModel).toBe('gemini-2.5-flash');
     expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 
@@ -199,13 +203,14 @@ describe('geminiNutrition service', () => {
     await expect(
       estimateMealWithGemini('Döner', {
         apiKey: 'AIzaTestKey',
+        model: 'gemini-2.5-flash-lite',
         fetchImpl: mockFetch,
         timeoutMs: 20,
       }),
     ).rejects.toBeInstanceOf(GeminiNutritionError);
   });
 
-  it('auto-discovers an active Gemini Flash model via v1beta/models on 404 and caches it', async () => {
+  it('auto-discovers a stable Gemini Flash model over preview models on 404 and caches it', async () => {
     const mockFetch = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(new Response('Not Found', { status: 404 }))
@@ -218,11 +223,11 @@ describe('geminiNutrition service', () => {
                 supportedGenerationMethods: ['embedContent'],
               },
               {
-                name: 'models/gemini-3.5-flash',
+                name: 'models/gemini-3.5-flash-preview',
                 supportedGenerationMethods: ['generateContent'],
               },
               {
-                name: 'models/gemini-3.5-flash-lite',
+                name: 'models/gemini-2.5-flash',
                 supportedGenerationMethods: ['generateContent'],
               },
             ],
@@ -267,26 +272,37 @@ describe('geminiNutrition service', () => {
     });
 
     expect(res.items[0]?.name).toBe('Apfel');
-    expect(getCachedGeminiModel()).toBe('gemini-3.5-flash');
+    expect(getCachedGeminiModel()).toBe('gemini-2.5-flash');
     expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 
-  it('validates a working Gemini API key via testGeminiApiKey and caches the best model', async () => {
-    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          models: [
-            { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
-          ],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
-    );
+  it('validates a working Gemini API key via testGeminiApiKey (models + live ping) and caches best model', async () => {
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            models: [
+              { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: 'OK' }] } }],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
 
     const check = await testGeminiApiKey('AIzaValidKey', { fetchImpl: mockFetch });
     expect(check.ok).toBe(true);
     expect(check.model).toBe('gemini-2.5-flash');
     expect(getCachedGeminiModel()).toBe('gemini-2.5-flash');
+    expect(mockFetch).toHaveBeenCalledTimes(2);
   });
 
   it('reports invalid API key clearly in testGeminiApiKey', async () => {
