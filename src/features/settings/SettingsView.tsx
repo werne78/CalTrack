@@ -4,10 +4,14 @@ import {
   AlertTriangle,
   Calculator,
   Download,
+  Monitor,
+  Moon,
   ShieldCheck,
+  Sun,
   Trash2,
   Upload,
 } from 'lucide-react';
+import type { ThemePreference } from '../../app/useTheme';
 import { db } from '../../db/db';
 import {
   exportBackupJson,
@@ -35,6 +39,8 @@ type MoreTab = 'targets' | 'templates' | 'data' | 'privacy';
 
 interface SettingsViewProps {
   selectedDate: string;
+  themePreference?: ThemePreference;
+  onChangeTheme?: (next: ThemePreference) => void;
   onTemplateApplied?: () => void;
 }
 
@@ -50,27 +56,29 @@ function downloadBlob(content: string, filename: string, mimeType: string) {
   URL.revokeObjectURL(url);
 }
 
-export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewProps) {
+export function SettingsView({
+  selectedDate,
+  themePreference = 'system',
+  onChangeTheme,
+  onTemplateApplied,
+}: SettingsViewProps) {
   const [activeTab, setActiveTab] = useState<MoreTab>('targets');
   const profile =
     useLiveQuery(() => db.profileSettings.get('default'), [], DEFAULT_PROFILE_SETTINGS) ??
     DEFAULT_PROFILE_SETTINGS;
 
-  // Target form state
   const [kcalTarget, setKcalTarget] = useState(String(profile.dailyKcalTarget));
   const [proteinTarget, setProteinTarget] = useState(String(profile.dailyProteinTargetG));
   const [startWeight, setStartWeight] = useState(
     profile.startWeightKg ? String(profile.startWeightKg) : '',
   );
 
-  // Local TDEE helper state
   const [showHelper, setShowHelper] = useState(false);
   const [sex, setSex] = useState<BiologicalSex>(profile.sex ?? 'male');
   const [heightCm, setHeightCm] = useState(profile.heightCm ? String(profile.heightCm) : '178');
   const [ageYears, setAgeYears] = useState(profile.ageYears ? String(profile.ageYears) : '32');
   const [activity, setActivity] = useState<ActivityLevel>(profile.activityLevel ?? 'light');
 
-  // Import/Export & Reset state
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace');
   const [resetStep, setResetStep] = useState<0 | 1>(0);
   const [statusMessage, setStatusMessage] = useState<{
@@ -187,8 +195,10 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
 
   return (
     <div className="space-y-4">
-      {/* Sub-tabs */}
-      <div className="grid grid-cols-4 rounded-xl bg-slate-200/70 p-1 text-xs font-medium" role="tablist">
+      <div
+        className="grid grid-cols-4 rounded-xl bg-slate-200/70 dark:bg-slate-800/80 p-1 text-xs font-medium"
+        role="tablist"
+      >
         {(
           [
             ['targets', 'Ziele'],
@@ -207,7 +217,9 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
               setStatusMessage(null);
             }}
             className={`rounded-lg py-2 transition-colors ${
-              activeTab === id ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
+              activeTab === id
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400'
             }`}
           >
             {label}
@@ -220,25 +232,66 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
           role={statusMessage.type === 'error' ? 'alert' : 'status'}
           className={`rounded-lg border px-3 py-2 text-xs font-medium ${
             statusMessage.type === 'error'
-              ? 'border-rose-200 bg-rose-50 text-rose-800'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              ? 'border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200'
+              : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
           }`}
         >
           {statusMessage.text}
         </div>
       )}
 
-      {/* TAB: Targets */}
       {activeTab === 'targets' && (
         <div className="space-y-4">
+          {onChangeTheme && (
+            <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-2.5">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Darstellung (Design)
+              </h2>
+              <div
+                className="grid grid-cols-3 gap-1.5"
+                role="group"
+                aria-label="Design-Modus auswählen"
+              >
+                {(
+                  [
+                    ['system', 'System', Monitor],
+                    ['light', 'Hell', Sun],
+                    ['dark', 'Dunkel', Moon],
+                  ] as const
+                ).map(([mode, label, Icon]) => {
+                  const active = themePreference === mode;
+                  return (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => onChangeTheme(mode)}
+                      aria-pressed={active}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
+                          : 'border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
           <form
             onSubmit={handleSaveTargets}
-            className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3"
           >
-            <h2 className="text-sm font-semibold text-slate-900">Tagesziele</h2>
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Tagesziele</h2>
 
             <div>
-              <label htmlFor="target-kcal" className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="target-kcal"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Kalorienziel (kcal / Tag)
               </label>
               <input
@@ -249,12 +302,15 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
                 required
                 value={kcalTarget}
                 onChange={(e) => setKcalTarget(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
 
             <div>
-              <label htmlFor="target-protein" className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="target-protein"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Proteinziel (g / Tag)
               </label>
               <input
@@ -265,12 +321,15 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
                 required
                 value={proteinTarget}
                 onChange={(e) => setProteinTarget(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
 
             <div>
-              <label htmlFor="target-start-weight" className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="target-start-weight"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Startgewicht (kg, optional)
               </label>
               <input
@@ -282,7 +341,7 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
                 value={startWeight}
                 onChange={(e) => setStartWeight(e.target.value)}
                 placeholder="z. B. 85.0"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
 
@@ -294,47 +353,46 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
             </button>
           </form>
 
-          {/* Local TDEE Helper */}
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
             <button
               type="button"
               onClick={() => setShowHelper((v) => !v)}
               className="flex w-full items-center justify-between text-left"
             >
-              <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800">
-                <Calculator className="h-4 w-4 text-emerald-600" />
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-100">
+                <Calculator className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                 Lokale Rechenhilfe (optional)
               </span>
-              <span className="text-xs text-emerald-700">
+              <span className="text-xs text-emerald-700 dark:text-emerald-400">
                 {showHelper ? 'Ausblenden' : 'Öffnen'}
               </span>
             </button>
 
             {showHelper && (
-              <div className="space-y-3 pt-2 border-t border-slate-100">
-                <p className="text-xs text-slate-500">
+              <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Mifflin-St-Jeor-Schätzung. Alle Angaben bleiben ausschließlich lokal auf diesem
                   Gerät.
                 </p>
                 <div className="grid grid-cols-2 gap-2">
-                  <label className="block text-xs text-slate-700">
+                  <label className="block text-xs text-slate-700 dark:text-slate-300">
                     Geschlecht
                     <select
                       value={sex}
                       onChange={(e) => setSex(e.target.value as BiologicalSex)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-2 text-sm text-slate-900 dark:text-slate-100"
                     >
                       <option value="male">Männlich</option>
                       <option value="female">Weiblich</option>
                       <option value="diverse">Divers / Neutral</option>
                     </select>
                   </label>
-                  <label className="block text-xs text-slate-700">
+                  <label className="block text-xs text-slate-700 dark:text-slate-300">
                     Aktivität
                     <select
                       value={activity}
                       onChange={(e) => setActivity(e.target.value as ActivityLevel)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-2 text-sm text-slate-900 dark:text-slate-100"
                     >
                       <option value="sedentary">Wenig (Büro)</option>
                       <option value="light">Leicht (1–3x Sport)</option>
@@ -342,22 +400,22 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
                       <option value="active">Aktiv (6–7x Sport)</option>
                     </select>
                   </label>
-                  <label className="block text-xs text-slate-700">
+                  <label className="block text-xs text-slate-700 dark:text-slate-300">
                     Größe (cm)
                     <input
                       type="number"
                       value={heightCm}
                       onChange={(e) => setHeightCm(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-sm text-slate-900 dark:text-slate-100"
                     />
                   </label>
-                  <label className="block text-xs text-slate-700">
+                  <label className="block text-xs text-slate-700 dark:text-slate-300">
                     Alter (Jahre)
                     <input
                       type="number"
                       value={ageYears}
                       onChange={(e) => setAgeYears(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
+                      className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-1.5 text-sm text-slate-900 dark:text-slate-100"
                     />
                   </label>
                 </div>
@@ -366,14 +424,14 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
                   <button
                     type="button"
                     onClick={() => handleApplyHelper(true)}
-                    className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                    className="rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-xs font-semibold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
                   >
                     Defizit vorschlagen
                   </button>
                   <button
                     type="button"
                     onClick={() => handleApplyHelper(false)}
-                    className="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                    className="rounded-lg bg-slate-100 dark:bg-slate-800 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700"
                   >
                     Erhalt vorschlagen
                   </button>
@@ -384,17 +442,17 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
         </div>
       )}
 
-      {/* TAB: Templates */}
       {activeTab === 'templates' && (
         <TemplatesSection selectedDate={selectedDate} onApplied={onTemplateApplied} />
       )}
 
-      {/* TAB: Data & Backup */}
       {activeTab === 'data' && (
         <div className="space-y-4">
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-            <h2 className="text-sm font-semibold text-slate-900">Export (Backup &amp; CSV)</h2>
-            <p className="text-xs text-slate-500">
+          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Export (Backup &amp; CSV)
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Erstelle regelmäßig ein JSON-Backup. Da alle Daten ausschließlich im Browser liegen,
               schützt ein Backup vor versehentlichem Löschen der Browserdaten.
             </p>
@@ -410,7 +468,7 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
               <button
                 type="button"
                 onClick={() => void handleExportFoodCsv()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
               >
                 <Download className="h-3.5 w-3.5" />
                 Mahlzeiten CSV
@@ -418,7 +476,7 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
               <button
                 type="button"
                 onClick={() => void handleExportWeightCsv()}
-                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
               >
                 <Download className="h-3.5 w-3.5" />
                 Gewicht CSV
@@ -426,10 +484,12 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
             </div>
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
-            <h2 className="text-sm font-semibold text-slate-900">JSON-Backup importieren</h2>
+          <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              JSON-Backup importieren
+            </h2>
 
-            <div className="flex gap-4 text-xs text-slate-700">
+            <div className="flex gap-4 text-xs text-slate-700 dark:text-slate-300">
               <label className="inline-flex items-center gap-1.5">
                 <input
                   type="radio"
@@ -452,8 +512,8 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
               </label>
             </div>
 
-            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-4 text-sm font-medium text-slate-700 hover:border-emerald-400 hover:bg-emerald-50/40">
-              <Upload className="h-4 w-4 text-emerald-600" />
+            <label className="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-4 py-4 text-sm font-medium text-slate-700 dark:text-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 dark:hover:bg-emerald-950/30">
+              <Upload className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
               <span>JSON-Datei auswählen</span>
               <input
                 type="file"
@@ -465,12 +525,12 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
             </label>
           </section>
 
-          <section className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-rose-800">
+          <section className="rounded-xl border border-rose-200 dark:border-rose-900 bg-rose-50/50 dark:bg-rose-950/30 p-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-rose-800 dark:text-rose-300">
               <AlertTriangle className="h-4 w-4" />
               Gefahrenzone
             </div>
-            <p className="text-xs text-rose-700">
+            <p className="text-xs text-rose-700 dark:text-rose-300/90">
               Löscht sämtliche Mahlzeiten, Gewichtseinträge, Favoriten, Vorlagen und Ziele aus
               diesem Browser.
             </p>
@@ -479,14 +539,14 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
               <button
                 type="button"
                 onClick={() => setResetStep(1)}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-white py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/60"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Alle lokalen Daten löschen
               </button>
             ) : (
-              <div className="space-y-2 rounded-lg border border-rose-300 bg-white p-3">
-                <p className="text-xs font-semibold text-rose-900">
+              <div className="space-y-2 rounded-lg border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 p-3">
+                <p className="text-xs font-semibold text-rose-900 dark:text-rose-200">
                   Bist du wirklich sicher? Dieser Vorgang kann ohne JSON-Backup nicht rückgängig
                   gemacht werden.
                 </p>
@@ -494,7 +554,7 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
                   <button
                     type="button"
                     onClick={() => setResetStep(0)}
-                    className="rounded-lg border border-slate-300 py-2 text-xs font-medium text-slate-700"
+                    className="rounded-lg border border-slate-300 dark:border-slate-700 py-2 text-xs font-medium text-slate-700 dark:text-slate-300"
                   >
                     Abbrechen
                   </button>
@@ -512,11 +572,10 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
         </div>
       )}
 
-      {/* TAB: Privacy & Info */}
       {activeTab === 'privacy' && (
-        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3 text-xs text-slate-600 leading-relaxed">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-            <ShieldCheck className="h-5 w-5 text-emerald-600" />
+        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
             Privacy by Design
           </div>
           <ul className="list-disc pl-4 space-y-1.5">
@@ -536,7 +595,7 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
                 href={OFF_ATTRIBUTION_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="underline text-emerald-700"
+                className="underline text-emerald-700 dark:text-emerald-400"
               >
                 Open Food Facts
               </a>{' '}
@@ -556,7 +615,7 @@ export function SettingsView({ selectedDate, onTemplateApplied }: SettingsViewPr
                 href={OFF_LICENSE_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="underline text-emerald-700"
+                className="underline text-emerald-700 dark:text-emerald-400"
               >
                 Open Database License (ODbL)
               </a>

@@ -40,9 +40,18 @@ const EXAMPLE_PROMPTS = [
 ];
 
 const CONFIDENCE_STYLES: Record<GeminiConfidence, { label: string; className: string }> = {
-  high: { label: 'genau', className: 'bg-emerald-100 text-emerald-800' },
-  medium: { label: 'geschätzt', className: 'bg-amber-100 text-amber-800' },
-  low: { label: 'grob', className: 'bg-rose-100 text-rose-800' },
+  high: {
+    label: 'genau',
+    className: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300',
+  },
+  medium: {
+    label: 'geschätzt',
+    className: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
+  },
+  low: {
+    label: 'grob',
+    className: 'bg-rose-100 text-rose-800 dark:bg-rose-950/70 dark:text-rose-300',
+  },
 };
 
 export function AiEstimatePanel({
@@ -218,11 +227,11 @@ export function AiEstimatePanel({
 
   if (showKeyConfig || !apiKey) {
     return (
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
+      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-emerald-600 shrink-0" />
-            <h2 className="text-sm font-semibold text-slate-900">
+            <KeyRound className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Gemini KI-Schätzung (eigener API-Key)
             </h2>
           </div>
@@ -231,21 +240,21 @@ export function AiEstimatePanel({
               type="button"
               onClick={() => setShowKeyConfig(false)}
               aria-label="Key-Einstellung schließen"
-              className="rounded p-1 text-slate-400 hover:text-slate-700"
+              className="rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
             >
               <X className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        <p className="text-xs text-slate-600 leading-relaxed">
+        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
           Beschreibe ganze Mahlzeiten in Alltagssprache (z. B. Restaurant oder selbst gekocht) und
           lasse Nährwerte automatisch schätzen. Dafür hinterlegst du einmalig deinen eigenen{' '}
           <a
             href={GEMINI_API_KEY_URL}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-0.5 font-medium text-emerald-700 underline"
+            className="inline-flex items-center gap-0.5 font-medium text-emerald-700 dark:text-emerald-400 underline"
           >
             kostenlosen Gemini-API-Key (Google AI Studio)
             <ExternalLink className="h-3 w-3" />
@@ -254,7 +263,10 @@ export function AiEstimatePanel({
         </p>
 
         <form onSubmit={handleSaveKey} className="space-y-2">
-          <label htmlFor="gemini-api-key-input" className="block text-xs font-medium text-slate-700">
+          <label
+            htmlFor="gemini-api-key-input"
+            className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+          >
             Gemini API-Key
           </label>
           <input
@@ -265,14 +277,14 @@ export function AiEstimatePanel({
             value={keyInput}
             onChange={(e) => setKeyInput(e.target.value)}
             placeholder="AIza..."
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
           />
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               disabled={isTestingKey || !isOnline || (!keyInput.trim() && !apiKey)}
               onClick={() => void handleTestKey()}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50"
             >
               {isTestingKey ? (
                 <>
@@ -297,8 +309,8 @@ export function AiEstimatePanel({
             role={keyCheckResult.ok ? 'status' : 'alert'}
             className={`rounded-lg border px-3 py-2 text-xs font-medium ${
               keyCheckResult.ok
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-rose-200 bg-rose-50 text-rose-800'
+                ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200'
+                : 'border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-200'
             }`}
           >
             {keyCheckResult.message}
@@ -307,7 +319,10 @@ export function AiEstimatePanel({
 
         {availableModels.length > 0 && (
           <div>
-            <label htmlFor="gemini-model-select" className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="gemini-model-select"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Bevorzugtes Gemini-Modell
             </label>
             <select
@@ -317,7 +332,7 @@ export function AiEstimatePanel({
                 setActiveModel(e.target.value);
                 setCachedGeminiModel(e.target.value);
               }}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-xs text-slate-900 dark:text-slate-100"
             >
               {availableModels.map((m) => (
                 <option key={m} value={m}>
@@ -332,13 +347,13 @@ export function AiEstimatePanel({
           <button
             type="button"
             onClick={handleRemoveKey}
-            className="w-full rounded-lg border border-rose-200 bg-rose-50 py-2 text-xs font-medium text-rose-700 hover:bg-rose-100"
+            className="w-full rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 py-2 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/70"
           >
             Gespeicherten Key entfernen
           </button>
         )}
 
-        <p className="text-[11px] text-slate-500">
+        <p className="text-[11px] text-slate-500 dark:text-slate-400">
           Datenschutz: Dein Key wird ausschließlich lokal in diesem Browser gespeichert und{' '}
           <strong>nicht</strong> in JSON-Backups exportiert. Nur deine Mahlzeiten-Beschreibung wird
           bei Klick an die Gemini API gesendet.
@@ -351,17 +366,20 @@ export function AiEstimatePanel({
     <section className="space-y-3">
       <form
         onSubmit={handleEstimate}
-        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+        className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3"
       >
         <div className="flex items-center justify-between">
-          <label htmlFor="ai-meal-prompt" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-            <Sparkles className="h-4 w-4 text-emerald-600" />
+          <label
+            htmlFor="ai-meal-prompt"
+            className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100"
+          >
+            <Sparkles className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
             Mahlzeit beschreiben
           </label>
           <button
             type="button"
             onClick={() => setShowKeyConfig(true)}
-            className="text-xs font-medium text-slate-500 underline hover:text-emerald-700"
+            className="text-xs font-medium text-slate-500 dark:text-slate-400 underline hover:text-emerald-700 dark:hover:text-emerald-400"
           >
             API-Key verwalten
           </button>
@@ -374,7 +392,7 @@ export function AiEstimatePanel({
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           placeholder="z. B. 2 Scheiben Vollkornbrot mit Frischkäse, 2 gekochte Eier und 1 Apfel"
-          className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
         />
 
         <div className="flex flex-wrap gap-1.5">
@@ -383,7 +401,7 @@ export function AiEstimatePanel({
               key={idx}
               type="button"
               onClick={() => setPrompt(ex)}
-              className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600 hover:bg-slate-200 text-left"
+              className="rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 text-left"
             >
               {ex.length > 36 ? `${ex.slice(0, 36)}…` : ex}
             </button>
@@ -415,7 +433,7 @@ export function AiEstimatePanel({
                 abortRef.current?.abort();
                 setIsLoading(false);
               }}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
             >
               Abbrechen
             </button>
@@ -426,7 +444,7 @@ export function AiEstimatePanel({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
+          className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-800 dark:text-rose-200"
         >
           {error}
         </div>
@@ -434,20 +452,20 @@ export function AiEstimatePanel({
 
       {draftItems.length > 0 && (
         <div
-          className="rounded-xl border-2 border-emerald-500 bg-white p-4 shadow-md space-y-3"
+          className="rounded-xl border-2 border-emerald-500 bg-white dark:bg-slate-900 p-4 shadow-md space-y-3"
           data-testid="ai-estimate-review"
         >
           <div className="flex items-baseline justify-between">
-            <h3 className="text-sm font-semibold text-slate-900">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Vorschlag prüfen ({draftItems.length})
             </h3>
-            <span className="text-xs font-semibold text-emerald-700">
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
               Gesamt: {totalKcal} kcal · {totalProtein} g P
             </span>
           </div>
 
           {estimateNote && (
-            <p className="rounded-lg bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600">
+            <p className="rounded-lg bg-slate-50 dark:bg-slate-800/60 px-2.5 py-1.5 text-xs text-slate-600 dark:text-slate-300">
               Hinweis: {estimateNote}
             </p>
           )}
@@ -458,7 +476,7 @@ export function AiEstimatePanel({
               return (
                 <div
                   key={idx}
-                  className="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 space-y-2"
+                  className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 p-2.5 space-y-2"
                 >
                   <div className="flex items-center gap-2">
                     <input
@@ -466,7 +484,7 @@ export function AiEstimatePanel({
                       aria-label={`Position ${idx + 1} Name`}
                       value={item.name}
                       onChange={(e) => updateDraftItem(idx, 'name', e.target.value)}
-                      className="flex-1 rounded border border-slate-300 bg-white px-2 py-1 text-sm font-medium"
+                      className="flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1 text-sm font-medium text-slate-900 dark:text-slate-100"
                     />
                     <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${badge.className}`}>
                       {badge.label}
@@ -475,34 +493,34 @@ export function AiEstimatePanel({
                       type="button"
                       onClick={() => removeDraftItem(idx)}
                       aria-label={`${item.name} entfernen`}
-                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded p-1 text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-600 dark:hover:text-rose-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
                   <div className="grid grid-cols-5 gap-1.5 text-[11px]">
-                    <label className="text-slate-600">
+                    <label className="text-slate-600 dark:text-slate-400">
                       g
                       <input
                         type="number"
                         min="1"
                         value={item.grams}
                         onChange={(e) => updateDraftItem(idx, 'grams', e.target.value)}
-                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                        className="mt-0.5 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs text-slate-900 dark:text-slate-100"
                       />
                     </label>
-                    <label className="text-slate-600">
+                    <label className="text-slate-600 dark:text-slate-400">
                       kcal
                       <input
                         type="number"
                         min="0"
                         value={item.kcal}
                         onChange={(e) => updateDraftItem(idx, 'kcal', e.target.value)}
-                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                        className="mt-0.5 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs text-slate-900 dark:text-slate-100"
                       />
                     </label>
-                    <label className="text-slate-600">
+                    <label className="text-slate-600 dark:text-slate-400">
                       Prot (g)
                       <input
                         type="number"
@@ -510,10 +528,10 @@ export function AiEstimatePanel({
                         step="0.1"
                         value={item.proteinG}
                         onChange={(e) => updateDraftItem(idx, 'proteinG', e.target.value)}
-                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                        className="mt-0.5 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs text-slate-900 dark:text-slate-100"
                       />
                     </label>
-                    <label className="text-slate-600">
+                    <label className="text-slate-600 dark:text-slate-400">
                       KH (g)
                       <input
                         type="number"
@@ -521,10 +539,10 @@ export function AiEstimatePanel({
                         step="0.1"
                         value={item.carbsG}
                         onChange={(e) => updateDraftItem(idx, 'carbsG', e.target.value)}
-                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                        className="mt-0.5 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs text-slate-900 dark:text-slate-100"
                       />
                     </label>
-                    <label className="text-slate-600">
+                    <label className="text-slate-600 dark:text-slate-400">
                       Fett (g)
                       <input
                         type="number"
@@ -532,7 +550,7 @@ export function AiEstimatePanel({
                         step="0.1"
                         value={item.fatG}
                         onChange={(e) => updateDraftItem(idx, 'fatG', e.target.value)}
-                        className="mt-0.5 w-full rounded border border-slate-300 bg-white px-1.5 py-1 text-xs"
+                        className="mt-0.5 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-1.5 py-1 text-xs text-slate-900 dark:text-slate-100"
                       />
                     </label>
                   </div>
@@ -541,12 +559,12 @@ export function AiEstimatePanel({
             })}
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-slate-700">
+          <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               checked={saveToCache}
               onChange={(e) => setSaveToCache(e.target.checked)}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              className="rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500"
             />
             Positionen auch im lokalen Verlauf/Cache speichern
           </label>

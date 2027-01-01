@@ -74,7 +74,6 @@ export function FoodSearchView({
   const [portionDraft, setPortionDraft] = useState<PortionDraft | null>(null);
   const [portionGrams, setPortionGrams] = useState('100');
 
-  // Manual form state
   const [manualName, setManualName] = useState('');
   const [manualGrams, setManualGrams] = useState('100');
   const [manualKcal, setManualKcal] = useState('');
@@ -133,7 +132,6 @@ export function FoodSearchView({
     }
   }
 
-  // Debounced OFF search
   useEffect(() => {
     if (activeTab !== 'off') return;
     if (query.trim().length < 2) {
@@ -299,11 +297,10 @@ export function FoodSearchView({
 
   return (
     <div className="space-y-4">
-      {/* Meal & Date selector */}
-      <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm space-y-2">
-        <div className="flex items-center justify-between text-xs text-slate-500">
+      <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-sm space-y-2">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <span>Eintragen für Datum:</span>
-          <span className="font-semibold text-slate-800">{selectedDate}</span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200">{selectedDate}</span>
         </div>
         <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Mahlzeit auswählen">
           {MEAL_ORDER.map((meal) => (
@@ -314,7 +311,7 @@ export function FoodSearchView({
               className={`rounded-lg px-2 py-1.5 text-xs font-medium transition-colors ${
                 selectedMeal === meal
                   ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >
               {MEAL_LABELS[meal]}
@@ -323,13 +320,12 @@ export function FoodSearchView({
         </div>
       </section>
 
-      {/* Offline Banner */}
       {!isOnline && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900"
+          className="flex items-start gap-2 rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/50 p-3 text-xs text-amber-900 dark:text-amber-200"
         >
-          <WifiOff className="h-4 w-4 shrink-0 mt-0.5 text-amber-700" />
+          <WifiOff className="h-4 w-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
           <div>
             <p className="font-semibold">Offline-Modus aktiv</p>
             <p>Nur lokaler Cache, Favoriten, Vorlagen &amp; manuelle Eingabe verfügbar.</p>
@@ -340,74 +336,56 @@ export function FoodSearchView({
       {toast && (
         <div
           role="status"
-          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800"
+          className="rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-200"
         >
           {toast}
         </div>
       )}
 
-      {/* Sub-navigation tabs */}
-      <div className="grid grid-cols-4 rounded-xl bg-slate-200/70 p-1 text-xs font-medium" role="tablist">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'off'}
-          onClick={() => setActiveTab('off')}
-          className={`rounded-lg py-2 transition-colors ${
-            activeTab === 'off' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-          }`}
-        >
-          Suche
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'ai'}
-          onClick={() => setActiveTab('ai')}
-          className={`rounded-lg py-2 transition-colors ${
-            activeTab === 'ai' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-          }`}
-        >
-          KI (Gemini)
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'cache'}
-          onClick={() => setActiveTab('cache')}
-          className={`rounded-lg py-2 transition-colors ${
-            activeTab === 'cache' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-          }`}
-        >
-          Verlauf
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'manual'}
-          onClick={() => setActiveTab('manual')}
-          className={`rounded-lg py-2 transition-colors ${
-            activeTab === 'manual' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-          }`}
-        >
-          Manuell
-        </button>
+      <div
+        className="grid grid-cols-4 rounded-xl bg-slate-200/70 dark:bg-slate-800/80 p-1 text-xs font-medium"
+        role="tablist"
+      >
+        {(
+          [
+            ['off', 'Suche'],
+            ['ai', 'KI (Gemini)'],
+            ['cache', 'Verlauf'],
+            ['manual', 'Manuell'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === id}
+            onClick={() => setActiveTab(id)}
+            className={`rounded-lg py-2 transition-colors ${
+              activeTab === id
+                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      {/* Portion Scaling Drawer/Card */}
       {portionDraft && scaledPreview && (
         <form
           onSubmit={handleConfirmPortion}
-          className="rounded-xl border-2 border-emerald-500 bg-white p-4 shadow-md space-y-3"
+          className="rounded-xl border-2 border-emerald-500 bg-white dark:bg-slate-900 p-4 shadow-md space-y-3"
           data-testid="portion-modal"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">{portionDraft.name}</h3>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {portionDraft.name}
+              </h3>
               {portionDraft.brand && (
-                <p className="text-xs text-slate-500">{portionDraft.brand}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{portionDraft.brand}</p>
               )}
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Pro 100 g: {portionDraft.kcalPer100g} kcal · {portionDraft.proteinPer100g} g Protein
               </p>
             </div>
@@ -415,14 +393,17 @@ export function FoodSearchView({
               type="button"
               onClick={() => setPortionDraft(null)}
               aria-label="Portionsauswahl schließen"
-              className="rounded p-1 text-slate-400 hover:text-slate-700"
+              className="rounded p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           <div className="space-y-2">
-            <label htmlFor="portion-grams-input" className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="portion-grams-input"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Menge in Gramm
             </label>
             <input
@@ -433,7 +414,7 @@ export function FoodSearchView({
               required
               value={portionGrams}
               onChange={(e) => setPortionGrams(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-semibold focus:border-emerald-500 focus:outline-none"
+              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-base font-semibold text-slate-900 dark:text-slate-100 focus:border-emerald-500 focus:outline-none"
             />
             <div className="flex flex-wrap gap-1.5">
               {QUICK_GRAMS.map((g) => (
@@ -441,7 +422,7 @@ export function FoodSearchView({
                   key={g}
                   type="button"
                   onClick={() => setPortionGrams(String(g))}
-                  className="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                  className="rounded-md bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
                 >
                   {g} g
                 </button>
@@ -450,39 +431,43 @@ export function FoodSearchView({
           </div>
 
           <div
-            className="grid grid-cols-4 gap-2 rounded-lg bg-slate-50 p-2.5 text-center"
+            className="grid grid-cols-4 gap-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 p-2.5 text-center"
             data-testid="scaled-preview"
           >
             <div>
-              <div className="text-xs text-slate-500">Kalorien</div>
-              <div className="text-sm font-bold text-emerald-700">{scaledPreview.kcal} kcal</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">Kalorien</div>
+              <div className="text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                {scaledPreview.kcal} kcal
+              </div>
             </div>
             <div>
-              <div className="text-xs text-slate-500">Protein</div>
-              <div className="text-sm font-bold text-sky-700">{scaledPreview.proteinG} g</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">Protein</div>
+              <div className="text-sm font-bold text-sky-700 dark:text-sky-400">
+                {scaledPreview.proteinG} g
+              </div>
             </div>
             <div>
-              <div className="text-xs text-slate-500">KH</div>
-              <div className="text-sm font-semibold text-slate-700">
+              <div className="text-xs text-slate-500 dark:text-slate-400">KH</div>
+              <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                 {scaledPreview.carbsG ?? '–'} g
               </div>
             </div>
             <div>
-              <div className="text-xs text-slate-500">Fett</div>
-              <div className="text-sm font-semibold text-slate-700">
+              <div className="text-xs text-slate-500 dark:text-slate-400">Fett</div>
+              <div className="text-sm font-semibold text-slate-700 dark:text-slate-200">
                 {scaledPreview.fatG ?? '–'} g
               </div>
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-slate-700">
+          <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               checked={portionDraft.isFavorite}
               onChange={(e) =>
                 setPortionDraft((prev) => (prev ? { ...prev, isFavorite: e.target.checked } : prev))
               }
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              className="rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500"
             />
             Als Favorit im lokalen Cache merken
           </label>
@@ -496,7 +481,6 @@ export function FoodSearchView({
         </form>
       )}
 
-      {/* TAB 1: Open Food Facts Search */}
       {activeTab === 'off' && (
         <section className="space-y-3">
           <form
@@ -514,7 +498,7 @@ export function FoodSearchView({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="z. B. Magerquark, Haferflocken, Skyr…"
-                className="w-full rounded-xl border border-slate-300 bg-white pl-9 pr-3 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-3 py-2.5 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
               />
             </div>
             <button
@@ -527,8 +511,8 @@ export function FoodSearchView({
           </form>
 
           {isSearching && (
-            <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
+            <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-500 dark:text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin text-emerald-600 dark:text-emerald-400" />
               Suche in Open Food Facts…
             </div>
           )}
@@ -536,13 +520,13 @@ export function FoodSearchView({
           {searchError && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 space-y-2"
+              className="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 p-3 text-xs text-rose-800 dark:text-rose-200 space-y-2"
             >
               <p>{searchError}</p>
               <button
                 type="button"
                 onClick={() => void runOffSearch(query)}
-                className="rounded-md bg-white px-2.5 py-1 font-medium text-rose-700 border border-rose-200 hover:bg-rose-100"
+                className="rounded-md bg-white dark:bg-slate-900 px-2.5 py-1 font-medium text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 hover:bg-rose-100 dark:hover:bg-rose-900/40"
               >
                 Erneut versuchen
               </button>
@@ -550,7 +534,7 @@ export function FoodSearchView({
           )}
 
           {!isSearching && !searchError && hasSearched && results.length === 0 && (
-            <div className="rounded-xl border border-slate-200 bg-white p-4 text-center text-xs text-slate-500">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 text-center text-xs text-slate-500 dark:text-slate-400">
               Keine Treffer für „{query}“. Versuche einen anderen Begriff oder trage das Lebensmittel
               manuell ein.
             </div>
@@ -561,21 +545,27 @@ export function FoodSearchView({
               {results.map((item) => (
                 <li
                   key={item.id}
-                  className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <div className="text-sm font-semibold text-slate-900">{item.name}</div>
-                      {item.brand && <div className="text-xs text-slate-500">{item.brand}</div>}
-                      <div className="mt-1 text-xs text-slate-600">
+                      <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                        {item.name}
+                      </div>
+                      {item.brand && (
+                        <div className="text-xs text-slate-500 dark:text-slate-400">
+                          {item.brand}
+                        </div>
+                      )}
+                      <div className="mt-1 text-xs text-slate-600 dark:text-slate-300">
                         {item.kcalPer100g} kcal ·{' '}
-                        <span className="font-medium text-sky-700">
+                        <span className="font-medium text-sky-700 dark:text-sky-400">
                           {item.proteinPer100g} g Protein
                         </span>{' '}
-                        <span className="text-slate-400">/ 100 g</span>
+                        <span className="text-slate-400 dark:text-slate-500">/ 100 g</span>
                       </div>
                       {item.isImplausible && (
-                        <div className="mt-1 inline-flex items-center gap-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800">
+                        <div className="mt-1 inline-flex items-center gap-1 rounded bg-amber-100 dark:bg-amber-950/60 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300">
                           <AlertTriangle className="h-3 w-3" />
                           {item.plausibilityWarning}
                         </div>
@@ -584,7 +574,7 @@ export function FoodSearchView({
                     <button
                       type="button"
                       onClick={() => openPortionForOff(item)}
-                      className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                      className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       Wählen
@@ -595,16 +585,17 @@ export function FoodSearchView({
             </ul>
           )}
 
-          {/* ODbL Attribution Footer */}
-          <footer className="rounded-xl border border-slate-200 bg-slate-100/70 p-3 text-[11px] text-slate-600 space-y-1">
-            <p className="font-medium text-slate-700">Quelle: Open Food Facts (ODbL)</p>
+          <footer className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/60 p-3 text-[11px] text-slate-600 dark:text-slate-400 space-y-1">
+            <p className="font-medium text-slate-700 dark:text-slate-300">
+              Quelle: Open Food Facts (ODbL)
+            </p>
             <p>
               Nährwertdaten stammen aus der freien Datenbank{' '}
               <a
                 href={OFF_ATTRIBUTION_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-0.5 underline hover:text-emerald-700"
+                className="inline-flex items-center gap-0.5 underline hover:text-emerald-700 dark:hover:text-emerald-400"
               >
                 Open Food Facts
                 <ExternalLink className="h-2.5 w-2.5" />
@@ -614,7 +605,7 @@ export function FoodSearchView({
                 href={OFF_LICENSE_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="underline hover:text-emerald-700"
+                className="underline hover:text-emerald-700 dark:hover:text-emerald-400"
               >
                 Open Database License (ODbL)
               </a>
@@ -625,7 +616,6 @@ export function FoodSearchView({
         </section>
       )}
 
-      {/* TAB 1b: KI (Gemini BYOK) */}
       {activeTab === 'ai' && (
         <AiEstimatePanel
           selectedDate={selectedDate}
@@ -638,7 +628,6 @@ export function FoodSearchView({
         />
       )}
 
-      {/* TAB 2: Local Cache & Favorites */}
       {activeTab === 'cache' && (
         <section className="space-y-3">
           <div className="flex gap-2">
@@ -648,7 +637,7 @@ export function FoodSearchView({
               value={cacheFilter}
               onChange={(e) => setCacheFilter(e.target.value)}
               placeholder="Im lokalen Cache filtern…"
-              className="flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
             />
             <button
               type="button"
@@ -656,8 +645,8 @@ export function FoodSearchView({
               aria-pressed={favoritesOnly}
               className={`inline-flex items-center gap-1 rounded-xl border px-3 py-2 text-xs font-medium ${
                 favoritesOnly
-                  ? 'border-amber-300 bg-amber-50 text-amber-800'
-                  : 'border-slate-300 bg-white text-slate-600'
+                  ? 'border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                  : 'border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300'
               }`}
             >
               <Star className={`h-3.5 w-3.5 ${favoritesOnly ? 'fill-amber-400 text-amber-500' : ''}`} />
@@ -666,7 +655,7 @@ export function FoodSearchView({
           </div>
 
           {filteredCache.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center text-xs text-slate-500">
+            <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 text-center text-xs text-slate-500 dark:text-slate-400">
               {favoritesOnly
                 ? 'Noch keine Favoriten markiert.'
                 : 'Noch keine Lebensmittel im lokalen Cache. Suche ein Produkt oder trage eines manuell ein.'}
@@ -676,16 +665,20 @@ export function FoodSearchView({
               {filteredCache.map((food) => (
                 <li
                   key={food.id}
-                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm"
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-sm"
                 >
                   <button
                     type="button"
                     onClick={() => openPortionForCache(food)}
                     className="min-w-0 flex-1 text-left"
                   >
-                    <div className="truncate text-sm font-medium text-slate-900">{food.name}</div>
-                    {food.brand && <div className="text-xs text-slate-500">{food.brand}</div>}
-                    <div className="text-xs text-slate-500 mt-0.5">
+                    <div className="truncate text-sm font-medium text-slate-900 dark:text-slate-100">
+                      {food.name}
+                    </div>
+                    {food.brand && (
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{food.brand}</div>
+                    )}
+                    <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                       {food.kcalPer100g} kcal · {food.proteinPer100g} g P / 100 g
                     </div>
                   </button>
@@ -699,7 +692,7 @@ export function FoodSearchView({
                           ? `${food.name} aus Favoriten entfernen`
                           : `${food.name} als Favorit markieren`
                       }
-                      className="rounded-md p-1.5 text-slate-400 hover:bg-amber-50"
+                      className="rounded-md p-1.5 text-slate-400 hover:bg-amber-50 dark:hover:bg-amber-950/50"
                     >
                       <Star
                         className={`h-4 w-4 ${
@@ -711,7 +704,7 @@ export function FoodSearchView({
                       type="button"
                       onClick={() => void cachedFoodRepo.remove(food.id)}
                       aria-label={`${food.name} aus Cache entfernen`}
-                      className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-600 dark:hover:text-rose-400"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -723,16 +716,20 @@ export function FoodSearchView({
         </section>
       )}
 
-      {/* TAB 3: Manual Entry */}
       {activeTab === 'manual' && (
         <form
           onSubmit={handleManualSubmit}
-          className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm space-y-3"
+          className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-sm space-y-3"
         >
-          <h2 className="text-sm font-semibold text-slate-900">Manuell erfassen</h2>
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Manuell erfassen
+          </h2>
 
           <div>
-            <label htmlFor="manual-name" className="block text-xs font-medium text-slate-700">
+            <label
+              htmlFor="manual-name"
+              className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+            >
               Bezeichnung *
             </label>
             <input
@@ -742,13 +739,16 @@ export function FoodSearchView({
               value={manualName}
               onChange={(e) => setManualName(e.target.value)}
               placeholder="z. B. Magerquark mit Beeren"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-emerald-500 focus:outline-none"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label htmlFor="manual-grams" className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="manual-grams"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Gramm *
               </label>
               <input
@@ -759,11 +759,14 @@ export function FoodSearchView({
                 required
                 value={manualGrams}
                 onChange={(e) => setManualGrams(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label htmlFor="manual-kcal" className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="manual-kcal"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Kalorien (kcal) *
               </label>
               <input
@@ -775,11 +778,14 @@ export function FoodSearchView({
                 value={manualKcal}
                 onChange={(e) => setManualKcal(e.target.value)}
                 placeholder="320"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label htmlFor="manual-protein" className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="manual-protein"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Protein (g) *
               </label>
               <input
@@ -791,14 +797,17 @@ export function FoodSearchView({
                 value={manualProtein}
                 onChange={(e) => setManualProtein(e.target.value)}
                 placeholder="35"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label htmlFor="manual-carbs" className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="manual-carbs"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Kohlenhydrate (g, optional)
               </label>
               <input
@@ -808,11 +817,14 @@ export function FoodSearchView({
                 step="0.1"
                 value={manualCarbs}
                 onChange={(e) => setManualCarbs(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
             <div>
-              <label htmlFor="manual-fat" className="block text-xs font-medium text-slate-700">
+              <label
+                htmlFor="manual-fat"
+                className="block text-xs font-medium text-slate-700 dark:text-slate-300"
+              >
                 Fett (g, optional)
               </label>
               <input
@@ -822,17 +834,17 @@ export function FoodSearchView({
                 step="0.1"
                 value={manualFat}
                 onChange={(e) => setManualFat(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm"
+                className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-xs text-slate-700">
+          <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
             <input
               type="checkbox"
               checked={saveManualToCache}
               onChange={(e) => setSaveManualToCache(e.target.checked)}
-              className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+              className="rounded border-slate-300 dark:border-slate-600 text-emerald-600 focus:ring-emerald-500"
             />
             Auch im lokalen Verlauf/Cache speichern (auf 100 g umgerechnet)
           </label>
