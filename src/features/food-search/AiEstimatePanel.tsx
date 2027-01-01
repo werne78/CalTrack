@@ -499,7 +499,7 @@ export function AiEstimatePanel({
                     </button>
                   </div>
 
-                  <div className="grid grid-cols-5 gap-1.5 text-[11px]">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px]">
                     <label className="text-slate-600 dark:text-slate-400">
                       g
                       <input

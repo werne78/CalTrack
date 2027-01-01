@@ -82,8 +82,8 @@ export function WeightView() {
         <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
           Gewicht eintragen
         </h2>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="min-w-0">
             <label
               htmlFor="weight-date"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300"
@@ -96,10 +96,10 @@ export function WeightView() {
               required
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-sm text-slate-900 dark:text-slate-100"
+              className="mt-1 block w-full min-w-0 appearance-none rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
-          <div>
+          <div className="min-w-0">
             <label
               htmlFor="weight-kg"
               className="block text-xs font-medium text-slate-700 dark:text-slate-300"
@@ -116,7 +116,7 @@ export function WeightView() {
               value={weightInput}
               onChange={(e) => setWeightInput(e.target.value)}
               placeholder="z. B. 82.4"
-              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 py-2 text-sm text-slate-900 dark:text-slate-100"
+              className="mt-1 block w-full min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </div>
         </div>
