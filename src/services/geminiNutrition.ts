@@ -20,6 +20,7 @@ export interface EstimatedFoodItem {
 export interface GeminiNutritionEstimate {
   items: EstimatedFoodItem[];
   note?: string;
+  usedModel?: string;
 }
 
 export type GeminiErrorCode =
@@ -260,10 +261,10 @@ export async function testGeminiApiKey(
   }
 }
 
-export async function discoverBestGeminiModel(
+export async function discoverGeminiModels(
   apiKey: string,
   options: { signal?: AbortSignal; fetchImpl?: typeof fetch; exclude?: string } = {},
-): Promise<string | null> {
+): Promise<string[]> {
   const fetchFn = options.fetchImpl ?? fetch;
   const response = await fetchFn('https://generativelanguage.googleapis.com/v1beta/models', {
     method: 'GET',
@@ -274,20 +275,27 @@ export async function discoverBestGeminiModel(
     signal: options.signal,
   });
 
-  if (!response.ok) return null;
+  if (!response.ok) return [];
 
   const payload = (await response.json()) as { models?: RawGeminiModelInfo[] };
   const models = Array.isArray(payload.models) ? payload.models : [];
 
-  const candidates = models
+  return models
     .filter((m) => m.supportedGenerationMethods?.includes('generateContent'))
     .map((m) => (m.name ?? '').replace(/^models\//, '').trim())
     .filter((id) => id && id !== options.exclude)
     .map((id) => ({ id, score: scoreGeminiModel(id) }))
     .filter((item) => item.score >= 0)
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score)
+    .map((item) => item.id);
+}
 
-  return candidates[0]?.id ?? null;
+export async function discoverBestGeminiModel(
+  apiKey: string,
+  options: { signal?: AbortSignal; fetchImpl?: typeof fetch; exclude?: string } = {},
+): Promise<string | null> {
+  const candidates = await discoverGeminiModels(apiKey, options);
+  return candidates[0] ?? null;
 }
 
 interface RawGeminiItem {
@@ -489,28 +497,43 @@ export async function estimateMealWithGemini(
     });
   }
 
+  async function callWithThinkingFallback(modelId: string): Promise<Response> {
+    const first = await callGenerate(modelId, true);
+    if (first.status === 400 && buildThinkingConfig(modelId)) {
+      return callGenerate(modelId, false);
+    }
+    return first;
+  }
+
   try {
     let activeModel = initialModel;
-    let response = await callGenerate(activeModel, true);
+    let response = await callWithThinkingFallback(activeModel);
+    let triedFallbackCount = 0;
 
-    // If a model rejects thinkingConfig with 400, retry once without thinkingConfig
-    if (response.status === 400 && buildThinkingConfig(activeModel)) {
-      response = await callGenerate(activeModel, false);
-    }
-
-    // If the model ID is retired or unavailable (404), auto-discover an active model for this API key
-    if (response.status === 404 && !options.model) {
-      const discovered = await discoverBestGeminiModel(apiKey, {
+    // On 404 (retired model), 503 (high demand), or 429 (model rate limit), try alternative models available to this key
+    if (
+      (response.status === 404 || response.status === 503 || response.status === 429) &&
+      !options.model
+    ) {
+      const initialStatus = response.status;
+      const alternatives = await discoverGeminiModels(apiKey, {
         signal: controller.signal,
         fetchImpl: fetchFn,
         exclude: activeModel,
       });
-      if (discovered) {
-        activeModel = discovered;
-        setCachedGeminiModel(discovered);
-        response = await callGenerate(activeModel, true);
-        if (response.status === 400 && buildThinkingConfig(activeModel)) {
-          response = await callGenerate(activeModel, false);
+
+      for (const altModel of alternatives.slice(0, 3)) {
+        triedFallbackCount += 1;
+        activeModel = altModel;
+        response = await callWithThinkingFallback(altModel);
+        if (response.ok) {
+          if (initialStatus === 404) {
+            setCachedGeminiModel(altModel);
+          }
+          break;
+        }
+        if (response.status !== 404 && response.status !== 503 && response.status !== 429) {
+          break;
         }
       }
     }
@@ -540,6 +563,15 @@ export async function estimateMealWithGemini(
           429,
         );
       }
+      if (response.status === 503) {
+        const triedHint =
+          triedFallbackCount > 0 ? ` (${triedFallbackCount + 1} Modelle geprüft)` : '';
+        throw new GeminiNutritionError(
+          'http',
+          `Die Gemini-Server sind aktuell überlastet (503 High Demand${triedHint}). Bitte in 1–2 Minuten erneut versuchen oder Suche/Manuell nutzen.`,
+          503,
+        );
+      }
       throw new GeminiNutritionError(
         'http',
         `Gemini API antwortete mit Status ${response.status} für Modell „${activeModel}“${detail}`,
@@ -563,7 +595,8 @@ export async function estimateMealWithGemini(
       );
     }
 
-    return parseGeminiEstimateJson(rawText);
+    const estimate = parseGeminiEstimateJson(rawText);
+    return { ...estimate, usedModel: activeModel };
   } catch (err) {
     if (err instanceof GeminiNutritionError) throw err;
     if (err instanceof DOMException && err.name === 'AbortError') {

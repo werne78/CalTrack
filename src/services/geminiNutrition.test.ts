@@ -125,8 +125,65 @@ describe('geminiNutrition service', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(new Response('Too Many Requests', { status: 429 }));
     await expect(
-      estimateMealWithGemini('Apfel', { apiKey: 'ok', fetchImpl: fetch429 }),
+      estimateMealWithGemini('Apfel', { apiKey: 'ok', model: 'gemini-2.5-flash', fetchImpl: fetch429 }),
     ).rejects.toMatchObject({ code: 'rate_limit', status: 429 });
+  });
+
+  it('falls back to another available Gemini Flash model when primary returns 503 high demand', async () => {
+    const mockFetch = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: 'High demand' } }), { status: 503 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            models: [
+              { name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        items: [
+                          {
+                            name: 'Banane',
+                            grams: 120,
+                            kcal: 107,
+                            proteinG: 1.3,
+                            carbsG: 27,
+                            fatG: 0.4,
+                            confidence: 'high',
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      );
+
+    const res = await estimateMealWithGemini('1 Banane', {
+      apiKey: 'AIzaValidKey',
+      fetchImpl: mockFetch,
+    });
+
+    expect(res.items[0]?.name).toBe('Banane');
+    expect(res.usedModel).toBe('gemini-2.5-flash-lite');
+    expect(mockFetch).toHaveBeenCalledTimes(3);
   });
 
   it('throws timeout error when Gemini API exceeds timeoutMs', async () => {
