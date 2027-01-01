@@ -8,6 +8,10 @@
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
   }
+
+  html.dark {
+    color-scheme: dark;
+  }
 }
 
 .safe-top {

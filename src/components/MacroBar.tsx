@@ -8,10 +8,10 @@ interface MacroBarProps {
 }
 
 const ACCENT_CLASSES: Record<NonNullable<MacroBarProps['accent']>, string> = {
-  emerald: 'bg-emerald-600',
-  blue: 'bg-sky-600',
+  emerald: 'bg-emerald-600 dark:bg-emerald-500',
+  blue: 'bg-sky-600 dark:bg-sky-500',
   amber: 'bg-amber-500',
-  rose: 'bg-rose-600',
+  rose: 'bg-rose-600 dark:bg-rose-500',
 };
 
 export function MacroBar({
@@ -34,12 +34,12 @@ export function MacroBar({
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between text-sm">
-        <span className="font-medium text-slate-700">{label}</span>
+        <span className="font-medium text-slate-700 dark:text-slate-300">{label}</span>
         <div className="text-right">
-          <span className="font-semibold text-slate-900">
+          <span className="font-semibold text-slate-900 dark:text-slate-100">
             {current} {unit}
           </span>
-          <span className="text-slate-400">
+          <span className="text-slate-400 dark:text-slate-500">
             {' '}
             / {target} {unit}
           </span>
@@ -47,7 +47,7 @@ export function MacroBar({
       </div>
 
       <div
-        className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100"
+        className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"
         role="progressbar"
         aria-label={label}
         aria-valuenow={Math.round(current)}
@@ -61,9 +61,15 @@ export function MacroBar({
       </div>
 
       {showRemaining && (
-        <div className="flex items-center justify-between text-xs text-slate-500">
+        <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
           <span>{Math.round(ratio * 100)} % erreicht</span>
-          <span className={isOver ? 'font-medium text-rose-600' : 'text-slate-600'}>
+          <span
+            className={
+              isOver
+                ? 'font-medium text-rose-600 dark:text-rose-400'
+                : 'text-slate-600 dark:text-slate-300'
+            }
+          >
             {isOver
               ? `${Math.abs(remaining)} ${unit} über Ziel`
               : `${remaining} ${unit} übrig`}

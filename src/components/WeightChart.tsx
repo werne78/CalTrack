@@ -7,7 +7,7 @@ interface WeightChartProps {
 export function WeightChart({ points }: WeightChartProps) {
   if (points.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
+      <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
         Noch keine Gewichtseinträge vorhanden. Trage deinen ersten Wert ein, um die Trendkurve zu
         sehen.
       </div>
@@ -53,16 +53,18 @@ export function WeightChart({ points }: WeightChartProps) {
   const midDate = points.length > 2 ? points[Math.floor(points.length / 2)]!.date.slice(5) : null;
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 shadow-sm">
       <div className="flex items-center justify-between mb-2">
-        <h3 className="text-sm font-semibold text-slate-800">Gewichtsverlauf &amp; 7-Tage-Trend</h3>
-        <div className="flex items-center gap-3 text-[11px] text-slate-600">
+        <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+          Gewichtsverlauf &amp; 7-Tage-Trend
+        </h3>
+        <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400">
           <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-slate-400" />
             Messwert
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="h-0.5 w-3 bg-emerald-600" />
+            <span className="h-0.5 w-3 bg-emerald-600 dark:bg-emerald-400" />
             7-Tage-Trend
           </span>
         </div>
@@ -83,14 +85,14 @@ export function WeightChart({ points }: WeightChartProps) {
                 x2={width - padRight}
                 y1={y}
                 y2={y}
-                stroke="#e2e8f0"
+                className="stroke-slate-200 dark:stroke-slate-800"
                 strokeDasharray="3 3"
               />
               <text
                 x={padLeft - 6}
                 y={y + 3}
                 textAnchor="end"
-                className="fill-slate-400 text-[10px]"
+                className="fill-slate-400 dark:fill-slate-500 text-[10px]"
               >
                 {tick.toFixed(1)}
               </text>
@@ -101,7 +103,7 @@ export function WeightChart({ points }: WeightChartProps) {
         {points.length > 1 && (
           <polyline
             fill="none"
-            stroke="#94a3b8"
+            className="stroke-slate-400 dark:stroke-slate-500"
             strokeWidth="1.5"
             strokeLinejoin="round"
             points={rawLinePoints}
@@ -111,7 +113,7 @@ export function WeightChart({ points }: WeightChartProps) {
         {points.length > 1 && (
           <polyline
             fill="none"
-            stroke="#059669"
+            className="stroke-emerald-600 dark:stroke-emerald-400"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -125,7 +127,7 @@ export function WeightChart({ points }: WeightChartProps) {
             cx={xFor(idx)}
             cy={yFor(p.weightKg)}
             r={points.length > 20 ? 2.5 : 3.5}
-            className="fill-slate-500 stroke-white"
+            className="fill-slate-500 dark:fill-slate-300 stroke-white dark:stroke-slate-900"
             strokeWidth="1"
           >
             <title>{`${p.date}: ${p.weightKg} kg (7T-Trend: ${p.rollingAvg7d} kg)`}</title>
@@ -136,7 +138,7 @@ export function WeightChart({ points }: WeightChartProps) {
           x={padLeft}
           y={height - 6}
           textAnchor="start"
-          className="fill-slate-400 text-[10px]"
+          className="fill-slate-400 dark:fill-slate-500 text-[10px]"
         >
           {firstDate}
         </text>
@@ -145,7 +147,7 @@ export function WeightChart({ points }: WeightChartProps) {
             x={padLeft + plotW / 2}
             y={height - 6}
             textAnchor="middle"
-            className="fill-slate-400 text-[10px]"
+            className="fill-slate-400 dark:fill-slate-500 text-[10px]"
           >
             {midDate}
           </text>
@@ -155,7 +157,7 @@ export function WeightChart({ points }: WeightChartProps) {
             x={width - padRight}
             y={height - 6}
             textAnchor="end"
-            className="fill-slate-400 text-[10px]"
+            className="fill-slate-400 dark:fill-slate-500 text-[10px]"
           >
             {lastDate}
           </text>
